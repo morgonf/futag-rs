@@ -1,4 +1,5 @@
 /target/
+/.article/
 .env
 .env.*
 !.env.example
