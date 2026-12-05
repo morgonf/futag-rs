@@ -65,3 +65,5 @@ Rust проверяется командами `cargo build --all-targets --all-
 На libarchive Builder завершил все шаги, analysis JSON совпал с Python после нормализации порядка, а обёртка совпала побайтово. Компиляция и `futag fuzz` прошли после передачи исходного include path. Для новых модулей MIRAI завершил 9 entry points без предупреждений. Полный анализ библиотеки по-прежнему останавливается на ошибке Z3.
 
 Дифференциальная приёмка основных модулей завершена. Python в futag-rs отсутствует. Удаление Python-пакета из исходного репозитория требует отдельного подтверждения как необратимое действие.
+
+Версия `v3.1.0` включает ContextGenerator, Builder, ConsumerBuilder, Fuzzer, NatchGenerator и `futag callstack`. Проверки выполнены на json-c и libarchive.

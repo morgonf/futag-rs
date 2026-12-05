@@ -42,10 +42,10 @@ C++ анализатор в этот репозиторий не входит. �
 
 ### Готовый бинарник
 
-Скачайте архив и checksum с [GitHub Releases](https://github.com/morgonf/futag-rs/releases/latest). В примере используется `v3.0.2`, при выходе новой версии измените `VERSION`.
+Скачайте архив и checksum с [GitHub Releases](https://github.com/morgonf/futag-rs/releases/latest). В примере используется `v3.1.0`, при выходе новой версии измените `VERSION`.
 
 ```bash
-VERSION=v3.0.2
+VERSION=v3.1.0
 TARGET=x86_64-unknown-linux-gnu
 curl -fLO "https://github.com/morgonf/futag-rs/releases/download/${VERSION}/futag-${VERSION}-${TARGET}.tar.gz"
 curl -fLO "https://github.com/morgonf/futag-rs/releases/download/${VERSION}/futag-${VERSION}-${TARGET}.tar.gz.sha256"
@@ -56,8 +56,8 @@ tar -xzf "futag-${VERSION}-${TARGET}.tar.gz"
 Для запуска без установки выполните бинарник из архива.
 
 ```bash
-./futag-v3.0.2-x86_64-unknown-linux-gnu/futag --version
-./futag-v3.0.2-x86_64-unknown-linux-gnu/futag --help
+./futag-v3.1.0-x86_64-unknown-linux-gnu/futag --version
+./futag-v3.1.0-x86_64-unknown-linux-gnu/futag --help
 ```
 
 Для установки в домашний каталог скопируйте его в `~/.local/bin`.
