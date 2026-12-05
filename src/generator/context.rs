@@ -5,6 +5,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::Generator;
 
+mod engine;
+pub use engine::{ContextGenerationOptions, ContextReport, ContextStats};
+
 pub const ARG_INIT_VARREF: u8 = 0;
 pub const ARG_INIT_CONST: u8 = 1;
 pub const ARG_INIT_FUNCCALL: u8 = 2;

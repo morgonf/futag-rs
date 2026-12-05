@@ -12,10 +12,11 @@
 - Генерация обёрток FuzzedDataProvider и BlobStamper.
 - Режимы LibFuzzer и AFL++.
 - Internal contexts с выбором создателей и освобождением объектов.
+- Consumer contexts с порядком вызовов по CFG, фильтрами файлов и освобождением объектов.
 - Параллельная компиляция и разделение результатов на `succeeded` и `failed`.
 - Golden-тесты без Python.
 
-Проект ещё не воспроизводит весь Python API FUTAG. `ContextGenerator`, `Builder`, `ConsumerBuilder`, `Fuzzer`, Natch, coverage и SVRES находятся в плане переноса `PORTING.md`.
+Проект ещё не воспроизводит весь Python API FUTAG. `Builder`, `ConsumerBuilder`, `Fuzzer`, Natch, coverage и SVRES находятся в плане переноса `PORTING.md`.
 
 Известные дефекты генератора FDP перечислены в `verification/KNOWN_ISSUES.md`. Golden-тесты проверяют совпадение с исходным генератором, а не корректность каждой создаваемой обёртки.
 
@@ -96,7 +97,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo fmt --check
 ```
 
-Два end-to-end теста помечены `ignore`, поскольку требуют внешний toolchain. В обычном наборе выполняются unit и golden-тесты.
+Три end-to-end теста помечены `ignore`, поскольку требуют внешний toolchain. В обычном наборе выполняются unit и golden-тесты.
 
 Для намеренного обновления эталонов после проверенного изменения поведения используется отдельный режим.
 
@@ -134,6 +135,14 @@ futag generate --library-root /path/to/library --backend fdp --internal-contexts
 ```bash
 futag generate --library-root /path/to/library --backend memcpy --target-type aflplusplus
 ```
+
+Сгенерировать цели из контекстов потребителя.
+
+```bash
+futag context --library-root /path/to/library
+```
+
+По умолчанию контексты читаются из `.futag-consumer/futag-contexts.json`, а обёртки записываются в `futag-context-fuzz-drivers`. Параметры `--consumer-include` и `--consumer-exclude` фильтруют файлы потребителя по glob-шаблонам.
 
 Скомпилировать ранее созданные цели.
 

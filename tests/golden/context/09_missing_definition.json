@@ -1,0 +1,21 @@
+{
+  "report": {
+    "added_releases": {},
+    "dropped_calls": {},
+    "guards_emitted": 0,
+    "kept_passed": {},
+    "released_results": {},
+    "stats": {
+      "empty": 0,
+      "filtered": 0,
+      "generated": 0,
+      "missing_definition": 1,
+      "rejected": 0,
+      "static_callee": 0,
+      "total": 1,
+      "unbound_object": 0
+    },
+    "unbound_args": 0
+  },
+  "sources": {}
+}

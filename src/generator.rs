@@ -15,8 +15,9 @@ mod compiler;
 mod context;
 pub use compiler::{CompileOptions, CompileReport};
 pub use context::{
-    consumer_selected, ConsumerContext, ContextArgument, ContextCall, ContextItem, ARG_INIT_CONST,
-    ARG_INIT_FUNCCALL, ARG_INIT_UNKNOWN, ARG_INIT_VARADDR, ARG_INIT_VARREF,
+    consumer_selected, ConsumerContext, ContextArgument, ContextCall, ContextGenerationOptions,
+    ContextItem, ContextReport, ContextStats, ARG_INIT_CONST, ARG_INIT_FUNCCALL, ARG_INIT_UNKNOWN,
+    ARG_INIT_VARADDR, ARG_INIT_VARREF,
 };
 
 pub const GEN_BUILTIN: u8 = 0;
@@ -275,6 +276,7 @@ pub struct Generator {
     pub alter_compiler: Option<String>,
     state: GeneratorState,
     gen_anonymous: bool,
+    var_idx: usize,
     max_wrappers: usize,
     internal_contexts: bool,
     object_stats: BTreeMap<String, usize>,
@@ -282,6 +284,7 @@ pub struct Generator {
     calls_by_caller: Option<HashMap<String, HashSet<String>>>,
     sig_releasers: HashMap<String, Option<Release>>,
     last_string_name: String,
+    context_exit_lines: Vec<String>,
 }
 
 impl Generator {
@@ -344,6 +347,7 @@ impl Generator {
             alter_compiler: config.alter_compiler,
             state: GeneratorState::default(),
             gen_anonymous: false,
+            var_idx: 0,
             max_wrappers: 10,
             internal_contexts: false,
             object_stats: BTreeMap::new(),
@@ -351,6 +355,7 @@ impl Generator {
             calls_by_caller: None,
             sig_releasers: HashMap::new(),
             last_string_name: String::new(),
+            context_exit_lines: Vec::new(),
         })
     }
 
@@ -787,11 +792,14 @@ impl Generator {
     }
 
     fn early_exit_free(&self) -> Vec<String> {
-        self.state
+        let mut lines = self
+            .state
             .gen_free
             .iter()
             .map(|line| format!("    {line}"))
-            .collect()
+            .collect::<Vec<_>>();
+        lines.extend(self.context_exit_lines.iter().cloned());
+        lines
     }
 
     fn gen_input_file(&mut self, param_name: &str, info: &GenTypeInfo) -> GenResult {

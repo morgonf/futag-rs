@@ -1,0 +1,26 @@
+{
+  "report": {
+    "added_releases": {
+      "obj_destroy": 2
+    },
+    "dropped_calls": {},
+    "guards_emitted": 0,
+    "kept_passed": {},
+    "released_results": {},
+    "stats": {
+      "empty": 0,
+      "filtered": 0,
+      "generated": 2,
+      "missing_definition": 0,
+      "rejected": 0,
+      "static_callee": 0,
+      "total": 2,
+      "unbound_object": 0
+    },
+    "unbound_args": 4
+  },
+  "sources": {
+    ".futag-context-fuzz-drivers/obj_destroy/obj_destroy.1/obj_destroy.1.cpp": "#include <stdio.h>\n#include <stddef.h>\n#include <time.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n#include \"library.h\"\n#ifdef __cplusplus\n}\n#endif\n\nextern \"C\" int LLVMFuzzerTestOneInput(uint8_t * Fuzz_Data, size_t Fuzz_Size){\n    if (Fuzz_Size < 0*sizeof(wchar_t) + 0*sizeof(char) + 1 + 0) return 0;\n    // Sizes of strings and files: 2 bytes each from the end of the\n    // data, except the last, which takes the rest.\n    size_t futag_fixed = 0;\n    if (Fuzz_Size < futag_fixed + 0) return 0;\n    size_t futag_rem = Fuzz_Size - futag_fixed - 0;\n    size_t dyn_cstring_size[1];\n    dyn_cstring_size[0] = futag_rem / 1;\n    uint8_t * futag_pos = Fuzz_Data;\n    obj_t * o = obj_create();\n    int value1 = 2;\n    //FUNCTION_CALL\n    obj_modify(o ,value1 );\n    //GEN_CSTRING1\n    char * rstr_data3 = (char *) malloc((dyn_cstring_size[0] + 1)* sizeof(char));\n    memset(rstr_data3, 0, dyn_cstring_size[0] + 1);\n    memcpy(rstr_data3, futag_pos, dyn_cstring_size[0]);\n    futag_pos += dyn_cstring_size[0];\n    const char * str_data3 = rstr_data3;\n    \n    //GEN_SIZE\n    size_t sz_size4 = (size_t) dyn_cstring_size[0];\n    \n    //FUNCTION_CALL\n    obj_target(o ,str_data3 ,sz_size4 );\n    //FUNCTION_CALL\n    obj_destroy(o );\n    //FREE\n    if (rstr_data3) {\n        free(rstr_data3);\n        rstr_data3 = NULL;\n    }\n    return 0;\n}",
+    ".futag-context-fuzz-drivers/obj_destroy/obj_destroy.2/obj_destroy.2.cpp": "#include <stdio.h>\n#include <stddef.h>\n#include <time.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n#include \"library.h\"\n#ifdef __cplusplus\n}\n#endif\n\nextern \"C\" int LLVMFuzzerTestOneInput(uint8_t * Fuzz_Data, size_t Fuzz_Size){\n    if (Fuzz_Size < 0*sizeof(wchar_t) + 0*sizeof(char) + 1 + 0) return 0;\n    // Sizes of strings and files: 2 bytes each from the end of the\n    // data, except the last, which takes the rest.\n    size_t futag_fixed = 0;\n    if (Fuzz_Size < futag_fixed + 0) return 0;\n    size_t futag_rem = Fuzz_Size - futag_fixed - 0;\n    size_t dyn_cstring_size[1];\n    dyn_cstring_size[0] = futag_rem / 1;\n    uint8_t * futag_pos = Fuzz_Data;\n    obj_t * o = obj_create();\n    int value1 = 1;\n    //FUNCTION_CALL\n    obj_modify(o ,value1 );\n    //GEN_CSTRING1\n    char * rstr_data3 = (char *) malloc((dyn_cstring_size[0] + 1)* sizeof(char));\n    memset(rstr_data3, 0, dyn_cstring_size[0] + 1);\n    memcpy(rstr_data3, futag_pos, dyn_cstring_size[0]);\n    futag_pos += dyn_cstring_size[0];\n    const char * str_data3 = rstr_data3;\n    \n    //GEN_SIZE\n    size_t sz_size4 = (size_t) dyn_cstring_size[0];\n    \n    //FUNCTION_CALL\n    obj_target(o ,str_data3 ,sz_size4 );\n    //FUNCTION_CALL\n    obj_destroy(o );\n    //FREE\n    if (rstr_data3) {\n        free(rstr_data3);\n        rstr_data3 = NULL;\n    }\n    return 0;\n}"
+  }
+}

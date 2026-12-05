@@ -1,5 +1,7 @@
 use clap::{Parser, Subcommand};
-use futag::generator::{CompileOptions, GenerationOptions, Generator, GeneratorConfig};
+use futag::generator::{
+    CompileOptions, ContextGenerationOptions, GenerationOptions, Generator, GeneratorConfig,
+};
 use futag::toolchain::ToolchainConfig;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -48,6 +50,31 @@ enum Command {
         internal_contexts: bool,
         #[arg(long = "exclude-header")]
         exclude_headers: Vec<String>,
+        #[arg(long)]
+        no_clean: bool,
+    },
+    #[command(about = "Generate fuzz targets from consumer call contexts")]
+    Context {
+        #[arg(long, value_name = "PATH")]
+        library_root: PathBuf,
+        #[arg(long, value_name = "PATH")]
+        analysis: Option<PathBuf>,
+        #[arg(long, value_name = "PATH")]
+        contexts: Option<PathBuf>,
+        #[arg(long, default_value = "futag-context-fuzz-drivers")]
+        output: String,
+        #[arg(long, default_value = ".futag-build")]
+        build_path: String,
+        #[arg(long, default_value = ".futag-install")]
+        install_path: String,
+        #[arg(long, default_value = "libfuzzer", value_parser = ["libfuzzer", "aflplusplus"])]
+        target_type: String,
+        #[arg(long, default_value_t = 10)]
+        max_wrappers: usize,
+        #[arg(long = "consumer-include")]
+        consumer_include: Vec<String>,
+        #[arg(long = "consumer-exclude")]
+        consumer_exclude: Vec<String>,
         #[arg(long)]
         no_clean: bool,
     },
@@ -143,6 +170,35 @@ fn run(cli: Cli) -> futag::Result<()> {
                 max_wrappers,
                 max_functions,
                 internal_contexts,
+            })?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::Context {
+            library_root,
+            analysis,
+            contexts,
+            output,
+            build_path,
+            install_path,
+            target_type,
+            max_wrappers,
+            consumer_include,
+            consumer_exclude,
+            no_clean,
+        } => {
+            let mut config = GeneratorConfig::new(library_root);
+            config.json_file = analysis;
+            config.output_path = output;
+            config.build_path = build_path;
+            config.install_path = install_path;
+            config.target_type = target_type.parse()?;
+            config.clean_output = !no_clean;
+            let mut generator = Generator::new(config)?;
+            let report = generator.gen_context(ContextGenerationOptions {
+                context_json: contexts,
+                max_wrappers,
+                consumer_include,
+                consumer_exclude,
             })?;
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
