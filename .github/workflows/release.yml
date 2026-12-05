@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing semver tag, for example v3.0.2
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-22.04
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      TARGET: x86_64-unknown-linux-gnu
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked --all-features
+      - run: cargo build --release --locked
+      - name: Package binary
+        run: |
+          set -euo pipefail
+          package="futag-${RELEASE_TAG}-${TARGET}"
+          mkdir -p "$package"
+          cp target/release/futag "$package/futag"
+          cp README.md LICENSE NOTICE "$package/"
+          strip "$package/futag"
+          tar -czf "$package.tar.gz" "$package"
+          sha256sum "$package.tar.gz" > "$package.tar.gz.sha256"
+          ./$package/futag --version
+      - name: Publish release assets
+        run: |
+          set -euo pipefail
+          package="futag-${RELEASE_TAG}-${TARGET}"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$package.tar.gz" "$package.tar.gz.sha256" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$package.tar.gz" "$package.tar.gz.sha256" --title "$RELEASE_TAG" --generate-notes
+          fi

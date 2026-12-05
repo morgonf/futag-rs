@@ -26,6 +26,41 @@
 
 C++ анализатор в этот репозиторий не входит. Его результаты принимаются через существующий JSON-интерфейс.
 
+## Установка и запуск
+
+Готовый `futag` является самостоятельным исполняемым файлом. Cargo и Python для его запуска не нужны.
+
+### Готовый бинарник
+
+Скачайте архив для Linux x86_64 со страницы [GitHub Releases](https://github.com/morgonf/futag-rs/releases/latest) и распакуйте его.
+
+```bash
+tar -xzf futag-v3.0.2-x86_64-unknown-linux-gnu.tar.gz
+./futag-v3.0.2-x86_64-unknown-linux-gnu/futag --help
+```
+
+Архив содержит бинарник, README, LICENSE и NOTICE. SHA-256 архива опубликован рядом с ним.
+
+### Сборка из исходников
+
+Cargo требуется только на этапе сборки.
+
+```bash
+cargo build --release --locked
+./target/release/futag --version
+./target/release/futag --help
+```
+
+### Установка в PATH
+
+```bash
+cargo install --locked --path .
+futag --version
+futag toolchain
+```
+
+По умолчанию `cargo install` помещает бинарник в `~/.cargo/bin`. Этот каталог должен быть добавлен в `PATH`.
+
 ## Сборка и тесты
 
 ```bash
