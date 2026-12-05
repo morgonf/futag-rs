@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand};
+use futag::generator::{GenerationOptions, Generator, GeneratorConfig};
 use futag::toolchain::ToolchainConfig;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -18,6 +19,35 @@ enum Command {
         futag_llvm: Option<PathBuf>,
         #[arg(long, value_name = "PATH")]
         clang: Option<PathBuf>,
+    },
+    #[command(about = "Generate memcpy-based fuzz targets from analysis JSON")]
+    Generate {
+        #[arg(long, value_name = "PATH")]
+        library_root: PathBuf,
+        #[arg(long, value_name = "PATH")]
+        analysis: Option<PathBuf>,
+        #[arg(long, default_value = "futag-fuzz-drivers")]
+        output: String,
+        #[arg(long, default_value = ".futag-build")]
+        build_path: String,
+        #[arg(long, default_value = ".futag-install")]
+        install_path: String,
+        #[arg(long, default_value = "libfuzzer", value_parser = ["libfuzzer", "aflplusplus"])]
+        target_type: String,
+        #[arg(long)]
+        anonymous: bool,
+        #[arg(long, value_name = "PATH")]
+        from_list: Option<PathBuf>,
+        #[arg(long, default_value_t = 10)]
+        max_wrappers: usize,
+        #[arg(long, default_value_t = 10000)]
+        max_functions: usize,
+        #[arg(long)]
+        internal_contexts: bool,
+        #[arg(long = "exclude-header")]
+        exclude_headers: Vec<String>,
+        #[arg(long)]
+        no_clean: bool,
     },
 }
 
@@ -39,6 +69,39 @@ fn run(cli: Cli) -> futag::Result<()> {
                 None => ToolchainConfig::from_system(clang.as_deref()),
             };
             println!("{}", serde_json::to_string_pretty(&config)?);
+        }
+        Command::Generate {
+            library_root,
+            analysis,
+            output,
+            build_path,
+            install_path,
+            target_type,
+            anonymous,
+            from_list,
+            max_wrappers,
+            max_functions,
+            internal_contexts,
+            exclude_headers,
+            no_clean,
+        } => {
+            let mut config = GeneratorConfig::new(library_root);
+            config.json_file = analysis;
+            config.output_path = output;
+            config.build_path = build_path;
+            config.install_path = install_path;
+            config.target_type = target_type.parse()?;
+            config.exclude_headers = exclude_headers;
+            config.clean_output = !no_clean;
+            let mut generator = Generator::new(config)?;
+            let report = generator.gen_targets(GenerationOptions {
+                anonymous,
+                from_list,
+                max_wrappers,
+                max_functions,
+                internal_contexts,
+            })?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
         }
     }
     Ok(())

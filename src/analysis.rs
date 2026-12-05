@@ -224,6 +224,8 @@ pub struct GenTypeInfo {
     #[serde(default)]
     pub gen_type: u8,
     #[serde(default)]
+    pub gen_type_name: String,
+    #[serde(default)]
     pub type_name: String,
     #[serde(default)]
     pub base_type_name: String,
@@ -279,6 +281,8 @@ pub struct Record {
     pub is_simple: bool,
     #[serde(default)]
     pub record_type: u8,
+    #[serde(default, rename = "type")]
+    pub kind: Option<u8>,
     #[serde(default)]
     pub access_type: u8,
     #[serde(default)]
@@ -305,6 +309,8 @@ pub struct Typedef {
     pub qname: String,
     #[serde(default)]
     pub type_name: String,
+    #[serde(default)]
+    pub underlying_type: String,
     #[serde(default)]
     pub type_source_hash: String,
     #[serde(default)]
