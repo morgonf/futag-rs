@@ -9,7 +9,7 @@ impl Generator {
         array_name: &str,
     ) -> GenResult {
         match self.backend {
-            GeneratorBackend::Memcpy => {
+            GeneratorBackend::Memcpy | GeneratorBackend::Natch => {
                 Self::gen_strsize_memcpy(param_name, param_type, size_index, array_name)
             }
             GeneratorBackend::FuzzDataProvider | GeneratorBackend::BlobStamper => {
@@ -25,6 +25,21 @@ impl Generator {
     pub(super) fn gen_builtin(&self, param_name: &str, info: &GenTypeInfo) -> GenResult {
         match self.backend {
             GeneratorBackend::Memcpy => Self::gen_builtin_memcpy(param_name, info),
+            GeneratorBackend::Natch => {
+                let type_name = info.type_name.replace("(anonymous namespace)::", "");
+                GenResult {
+                    gen_lines: vec![
+                        "//GEN_BUILTIN\n".to_owned(),
+                        format!("if (Fuzz_Size_remain < sizeof({type_name}))  return 0;\n"),
+                        format!("Fuzz_Size_remain = Fuzz_Size_remain - sizeof({type_name});\n"),
+                        format!("{type_name} {param_name};\n"),
+                        format!("memcpy(&{param_name}, futag_pos, sizeof({type_name}));\n"),
+                        format!("futag_pos += sizeof({type_name});\n"),
+                    ],
+                    gen_free: Vec::new(),
+                    buffer_size: vec![format!("sizeof({type_name})")],
+                }
+            }
             GeneratorBackend::FuzzDataProvider | GeneratorBackend::BlobStamper => {
                 let type_name = info.type_name.replace("(anonymous namespace)::", "");
                 let method = if matches!(type_name.as_str(), "double" | "float") {
@@ -48,6 +63,39 @@ impl Generator {
     ) -> GenResult {
         match self.backend {
             GeneratorBackend::Memcpy => Self::gen_cstring_memcpy(param_name, info, size_index),
+            GeneratorBackend::Natch => {
+                let reference = if info.local_qualifier.is_empty() {
+                    param_name.to_owned()
+                } else {
+                    format!("r{param_name}")
+                };
+                let mut lines = vec![
+                    "//GEN_CSTRING1\n".to_owned(),
+                    "//Read length of str\n".to_owned(),
+                    "if (Fuzz_Size_remain < sizeof(int))  return 0;\n".to_owned(),
+                    "Fuzz_Size_remain -= sizeof(int);\n".to_owned(),
+                    "int futag_str_size;\nmemcpy(&futag_str_size, futag_pos, sizeof(int));\nfutag_pos += sizeof(int);\n".to_owned(),
+                    "if (Fuzz_Size_remain < (size_t)futag_str_size)  return 0;\n".to_owned(),
+                    "Fuzz_Size_remain = Fuzz_Size_remain - (size_t)futag_str_size;\n".to_owned(),
+                    format!("{} {} = ({}) malloc((futag_str_size + 1)* sizeof(char));\n", info.base_type_name, reference, info.base_type_name),
+                    format!("memset({reference}, 0, futag_str_size + 1);\n"),
+                    format!("memcpy({reference}, futag_pos, futag_str_size);\n"),
+                    "futag_pos += futag_str_size;\n".to_owned(),
+                ];
+                if !info.local_qualifier.is_empty() {
+                    lines.push(format!("{} {param_name} = {reference};\n", info.type_name));
+                }
+                GenResult {
+                    gen_lines: lines,
+                    gen_free: vec![
+                        format!("if ({reference}) {{\n"),
+                        format!("    free({reference});\n"),
+                        format!("    {reference} = NULL;\n"),
+                        "}\n".to_owned(),
+                    ],
+                    buffer_size: Vec::new(),
+                }
+            }
             GeneratorBackend::FuzzDataProvider | GeneratorBackend::BlobStamper => {
                 let mut lines = vec![
                     "//GEN_CSTRING\n".to_owned(),
@@ -87,6 +135,39 @@ impl Generator {
     ) -> GenResult {
         match self.backend {
             GeneratorBackend::Memcpy => Self::gen_wstring_memcpy(param_name, info, size_index),
+            GeneratorBackend::Natch => {
+                let reference = if info.local_qualifier.is_empty() {
+                    param_name.to_owned()
+                } else {
+                    format!("r{param_name}")
+                };
+                let mut lines = vec![
+                    "//GEN_WSTRING\n".to_owned(),
+                    "//Read length of str\n".to_owned(),
+                    "if (Fuzz_Size_remain < sizeof(int))  return 0;\n".to_owned(),
+                    "Fuzz_Size_remain -= sizeof(int);\n".to_owned(),
+                    "int futag_str_size;\nmemcpy(&futag_str_size, futag_pos, sizeof(int));\nfutag_pos += sizeof(int);\n".to_owned(),
+                    "if (Fuzz_Size_remain < (size_t)futag_str_size)  return 0;\n".to_owned(),
+                    "Fuzz_Size_remain = Fuzz_Size_remain - (size_t)futag_str_size;\n".to_owned(),
+                    format!("{} {} = ({}) malloc(futag_str_size + sizeof(wchar_t));\n", info.base_type_name, reference, info.base_type_name),
+                    format!("memset({reference}, 0, (int)((futag_str_size + sizeof(wchar_t))/4));\n"),
+                    format!("memcpy({reference}, futag_pos, futag_str_size);\n"),
+                    "futag_pos += futag_str_size;\n".to_owned(),
+                ];
+                if !info.local_qualifier.is_empty() {
+                    lines.push(format!("{} {param_name} = {reference};\n", info.type_name));
+                }
+                GenResult {
+                    gen_lines: lines,
+                    gen_free: vec![
+                        format!("if ({reference}) {{\n"),
+                        format!("    free({reference});\n"),
+                        format!("    {reference} = NULL;\n"),
+                        "}\n".to_owned(),
+                    ],
+                    buffer_size: Vec::new(),
+                }
+            }
             GeneratorBackend::FuzzDataProvider | GeneratorBackend::BlobStamper => {
                 let reference = if info.local_qualifier.is_empty() {
                     param_name.to_owned()
@@ -127,6 +208,16 @@ impl Generator {
     ) -> GenResult {
         match self.backend {
             GeneratorBackend::Memcpy => Self::gen_cxxstring_memcpy(param_name, info, size_index),
+            GeneratorBackend::Natch => GenResult::lines(vec![
+                "//Read length of str\n".to_owned(),
+                "if (Fuzz_Size_remain < sizeof(int))  return 0;\n".to_owned(),
+                "Fuzz_Size_remain -= sizeof(int);\n".to_owned(),
+                "int futag_str_size;\nmemcpy(&futag_str_size, futag_pos, sizeof(int));\nfutag_pos += sizeof(int);\n".to_owned(),
+                "if (Fuzz_Size_remain < (size_t)futag_str_size)  return 0;\n".to_owned(),
+                "Fuzz_Size_remain = Fuzz_Size_remain - (size_t)futag_str_size;\n".to_owned(),
+                format!("{} {param_name}(futag_pos, futag_str_size); \n", info.type_name),
+                "futag_pos += futag_str_size;\n".to_owned(),
+            ]),
             GeneratorBackend::FuzzDataProvider | GeneratorBackend::BlobStamper => {
                 GenResult::lines(vec![
                     "//GEN_CXXSTRING\n".to_owned(),
@@ -146,7 +237,9 @@ impl Generator {
         compiler: &CompileCommand,
     ) -> GenResult {
         match self.backend {
-            GeneratorBackend::Memcpy => Self::gen_enum_memcpy(record, param_name, info, compiler),
+            GeneratorBackend::Memcpy | GeneratorBackend::Natch => {
+                Self::gen_enum_memcpy(record, param_name, info, compiler)
+            }
             GeneratorBackend::FuzzDataProvider | GeneratorBackend::BlobStamper => {
                 let template_type = info
                     .type_name

@@ -19,9 +19,10 @@
 - Запуск libFuzzer, повторный запуск crash-артефактов и разбор backtrace.
 - Coverage через `llvm-profdata` и `llvm-cov`, отчёты SVRES.
 - GDB-разбор crash-артефактов с типами и значениями переменных.
+- NatchGenerator, big-endian seed corpus и запуск с Natch corpus.
 - Golden-тесты без Python.
 
-Проект ещё не воспроизводит весь Python API FUTAG. NatchGenerator находится в плане переноса `PORTING.md`.
+Основные возможности Python API FUTAG перенесены. Окончательная дифференциальная приёмка и удаление Python из исходного проекта описаны в `PORTING.md`.
 
 Известные дефекты генератора FDP перечислены в `verification/KNOWN_ISSUES.md`. Golden-тесты проверяют совпадение с исходным генератором, а не корректность каждой создаваемой обёртки.
 
@@ -157,6 +158,12 @@ futag generate --library-root /path/to/library --backend fdp --internal-contexts
 
 ```bash
 futag generate --library-root /path/to/library --backend memcpy --target-type aflplusplus
+```
+
+Сгенерировать цели и seed corpus из Natch JSON.
+
+```bash
+futag natch --library-root /path/to/library --natch-json /path/to/natch.json
 ```
 
 Сгенерировать цели из контекстов потребителя.

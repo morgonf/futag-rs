@@ -13,12 +13,14 @@ use std::sync::OnceLock;
 mod backend;
 mod compiler;
 mod context;
+mod natch;
 pub use compiler::{CompileOptions, CompileReport};
 pub use context::{
     consumer_selected, ConsumerContext, ContextArgument, ContextCall, ContextGenerationOptions,
     ContextItem, ContextReport, ContextStats, ARG_INIT_CONST, ARG_INIT_FUNCCALL, ARG_INIT_UNKNOWN,
     ARG_INIT_VARADDR, ARG_INIT_VARREF,
 };
+pub use natch::{NatchGenerator, NatchTargetFunction};
 
 pub const GEN_BUILTIN: u8 = 0;
 pub const GEN_CSTRING: u8 = 1;
@@ -130,6 +132,7 @@ pub enum GeneratorBackend {
     Memcpy,
     FuzzDataProvider,
     BlobStamper,
+    Natch,
 }
 
 impl FromStr for GeneratorBackend {
@@ -140,6 +143,7 @@ impl FromStr for GeneratorBackend {
             "memcpy" => Ok(Self::Memcpy),
             "fdp" => Ok(Self::FuzzDataProvider),
             "blob" => Ok(Self::BlobStamper),
+            "natch" => Ok(Self::Natch),
             _ => Err(Error::InvalidConfig(format!(
                 "Unknown generator backend: {value}"
             ))),
@@ -361,7 +365,7 @@ impl Generator {
 
     fn default_headers(&self) -> &'static [&'static str] {
         match self.backend {
-            GeneratorBackend::Memcpy => &[
+            GeneratorBackend::Memcpy | GeneratorBackend::Natch => &[
                 "stdio.h", "stddef.h", "time.h", "stdlib.h", "string.h", "stdint.h",
             ],
             GeneratorBackend::FuzzDataProvider | GeneratorBackend::BlobStamper => &[
@@ -803,7 +807,11 @@ impl Generator {
     }
 
     fn gen_input_file(&mut self, param_name: &str, info: &GenTypeInfo) -> GenResult {
-        if self.backend != GeneratorBackend::Memcpy && info.gen_type == GEN_CSTRING {
+        if !matches!(
+            self.backend,
+            GeneratorBackend::Memcpy | GeneratorBackend::Natch
+        ) && info.gen_type == GEN_CSTRING
+        {
             return self.gen_input_file_fdp(param_name, info);
         }
         let cleanup = self.early_exit_free();
@@ -839,7 +847,10 @@ impl Generator {
     }
 
     fn gen_file_descriptor(&mut self, param_name: &str, info: &GenTypeInfo) -> GenResult {
-        if self.backend != GeneratorBackend::Memcpy {
+        if !matches!(
+            self.backend,
+            GeneratorBackend::Memcpy | GeneratorBackend::Natch
+        ) {
             return self.gen_file_descriptor_fdp(param_name, info);
         }
         self.add_headers(vec!["<fcntl.h>".to_owned(), "<unistd.h>".to_owned()]);
@@ -1863,7 +1874,9 @@ impl Generator {
                 TargetType::AflPlusPlus => AFLPLUSPLUS_PREFIX,
             });
 
-            if anonymous {
+            if self.backend == GeneratorBackend::Natch {
+                output.push_str("    size_t Fuzz_Size_remain = Fuzz_Size;;\n");
+            } else if anonymous {
                 let mut check = format!(
                     "{}*sizeof(wchar_t) + {}*sizeof(char) + {} + {}",
                     self.state.dyn_wstring_size_idx,
@@ -1906,11 +1919,16 @@ impl Generator {
                 };
                 output.push_str(&format!("    if (Fuzz_Size < {check}) return 0;\n"));
             }
-            for line in self.gen_dynamic_sizes() {
-                output.push_str(&line);
+            if self.backend != GeneratorBackend::Natch {
+                for line in self.gen_dynamic_sizes() {
+                    output.push_str(&line);
+                }
             }
             output.push_str("    uint8_t * futag_pos = Fuzz_Data;\n");
-            if self.backend != GeneratorBackend::Memcpy {
+            if !matches!(
+                self.backend,
+                GeneratorBackend::Memcpy | GeneratorBackend::Natch
+            ) {
                 output.push_str("    FuzzedDataProvider provider(Fuzz_Data, Fuzz_Size);\n");
             }
             for line in &self.state.gen_lines {

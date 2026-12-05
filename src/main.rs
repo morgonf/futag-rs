@@ -3,6 +3,7 @@ use futag::builder::{Builder, BuilderConfig, ConsumerBuilder, ConsumerBuilderCon
 use futag::fuzzer::{Fuzzer, FuzzerConfig};
 use futag::generator::{
     CompileOptions, ContextGenerationOptions, GenerationOptions, Generator, GeneratorConfig,
+    NatchGenerator,
 };
 use futag::toolchain::ToolchainConfig;
 use std::path::PathBuf;
@@ -155,6 +156,29 @@ enum Command {
         internal_contexts: bool,
         #[arg(long = "exclude-header")]
         exclude_headers: Vec<String>,
+        #[arg(long)]
+        no_clean: bool,
+    },
+    #[command(about = "Generate fuzz targets and seed corpus from Natch JSON")]
+    Natch {
+        #[arg(long, value_name = "PATH")]
+        library_root: PathBuf,
+        #[arg(long, value_name = "PATH")]
+        natch_json: PathBuf,
+        #[arg(long, value_name = "PATH")]
+        analysis: Option<PathBuf>,
+        #[arg(long, default_value = "futag-fuzz-drivers")]
+        output: String,
+        #[arg(long, default_value = ".futag-build")]
+        build_path: String,
+        #[arg(long, default_value = ".futag-install")]
+        install_path: String,
+        #[arg(long, default_value = "libfuzzer", value_parser = ["libfuzzer", "aflplusplus"])]
+        target_type: String,
+        #[arg(long)]
+        anonymous: bool,
+        #[arg(long, default_value_t = 10)]
+        max_wrappers: usize,
         #[arg(long)]
         no_clean: bool,
     },
@@ -413,6 +437,29 @@ fn run(cli: Cli) -> futag::Result<()> {
                 max_functions,
                 internal_contexts,
             })?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::Natch {
+            library_root,
+            natch_json,
+            analysis,
+            output,
+            build_path,
+            install_path,
+            target_type,
+            anonymous,
+            max_wrappers,
+            no_clean,
+        } => {
+            let mut config = GeneratorConfig::new(library_root);
+            config.json_file = analysis;
+            config.output_path = output;
+            config.build_path = build_path;
+            config.install_path = install_path;
+            config.target_type = target_type.parse()?;
+            config.clean_output = !no_clean;
+            let mut generator = NatchGenerator::new(config, natch_json)?;
+            let report = generator.gen_targets(anonymous, max_wrappers)?;
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
         Command::Context {
