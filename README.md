@@ -22,9 +22,9 @@
 - NatchGenerator, big-endian seed corpus и запуск с Natch corpus.
 - Golden-тесты без Python.
 
-Основные возможности Python API FUTAG перенесены. Окончательная дифференциальная приёмка и удаление Python из исходного проекта описаны в `PORTING.md`.
+Основные возможности Python API FUTAG перенесены и прошли дифференциальную приёмку на json-c. Границы проверки и дальнейшие действия описаны в `PORTING.md`.
 
-Известные дефекты генератора FDP перечислены в `verification/KNOWN_ISSUES.md`. Golden-тесты проверяют совпадение с исходным генератором, а не корректность каждой создаваемой обёртки.
+Известные дефекты генераторов перечислены в `verification/KNOWN_ISSUES.md`. Golden-тесты проверяют совпадение с исходным генератором, а не корректность каждой создаваемой обёртки.
 
 ## Требования
 
@@ -142,6 +142,12 @@ futag analyze --library-root /path/to/library
 futag consumer-build --library-root /path/to/library --consumer-root /path/to/consumer --futag-llvm /path/to/futag-llvm
 ```
 
+Объединить уже созданные consumer analyzer-файлы без повторной сборки.
+
+```bash
+futag consumer-analyze --library-root /path/to/library --consumer-root /path/to/consumer
+```
+
 Сгенерировать memcpy-цели.
 
 ```bash
@@ -186,6 +192,13 @@ futag compile --library-root /path/to/library --futag-llvm /path/to/futag-llvm -
 futag fuzz --fuzz-driver-path /path/to/library/futag-fuzz-drivers --futag-llvm /path/to/futag-llvm --totaltime 60 --coverage --source-path /path/to/library
 ```
 
+Добавить GDB-разбор crashes или использовать Natch corpus.
+
+```bash
+futag fuzz --fuzz-driver-path /path/to/library/futag-fuzz-drivers --futag-llvm /path/to/futag-llvm --totaltime 60 --gdb
+futag fuzz --fuzz-driver-path /path/to/library/futag-fuzz-drivers --futag-llvm /path/to/futag-llvm --totaltime 60 --natch
+```
+
 По умолчанию ожидается такая структура библиотеки.
 
 ```text
@@ -212,7 +225,7 @@ FUTAG_LLVM=/path/to/futag-llvm cargo test --test end_to_end -- --ignored
 
 ## MIRAI
 
-План дополнительной верификации Rust-кода находится в `MIRAI.md`. Он предусматривает проверку совместимости toolchain, корпус известных дефектов и учёт неполноты анализа. MIRAI не заменяет Clippy, тесты и Miri.
+Состояние дополнительной верификации Rust-кода находится в `MIRAI.md`. Проверка toolchain и корпус завершены, полный анализ остановлен внутренней ошибкой Z3. MIRAI не заменяет Clippy, тесты и Miri и не входит в обязательный gate.
 
 ## Лицензия
 
