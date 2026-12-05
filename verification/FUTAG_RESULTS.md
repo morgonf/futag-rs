@@ -6,7 +6,7 @@
 
 Полный анализ библиотеки FUTAG не завершён из-за внутренней ошибки MIRAI. Новых подтверждённых дефектов в коде проекта на текущем наборе результатов не выявлено. Известные дефекты генераторов перечислены в `KNOWN_ISSUES.md`. Это не означает отсутствие ошибок или соответствие ГОСТ.
 
-После этого анализа добавлены ContextGenerator, Builder, ConsumerBuilder, Fuzzer и NatchGenerator. Для них MIRAI ещё не повторялся, поэтому результаты этого документа относятся только к ранее проанализированным модулям.
+После этого анализа добавлены ContextGenerator, Builder, ConsumerBuilder, Fuzzer и NatchGenerator. Для них выполнен отдельный анализ 9 entry points, все завершились с кодом 0 без предупреждений. Проверены `gen_context`, `auto_build`, `analyze`, `fuzz`, `parse_crash_log`, `parse_values` и `CallstackTarget::load`. Это дополняет область результатов, но не отменяет ошибку Z3 при полном анализе.
 
 `cargo +nightly-2025-01-10 check --locked --all-targets --all-features` завершился с кодом 0. Stable-тесты, Clippy и rustfmt также проходят.
 

@@ -29,6 +29,12 @@ obj_cxx(o__o ,str_text ,sz_size );
 
 Доказательство находится в `tests/golden/fdp_wide_and_cxx_strings_match_golden.json`, исходник `.futag-fuzz-drivers/obj_cxx/obj_cxx.1/obj_cxx.1.cpp`.
 
+## Утечка обёртки `archive_entry_set_pathname`
+
+Обёртка libarchive для `archive_entry_set_pathname` завершилась LeakSanitizer с сообщением о двух аллокациях. Это дефект обёртки, а не подтверждённый дефект libarchive.
+
+Штатный `futag fuzz` с `detect_leaks=0` выполнился без ошибок. Для устранения утечки требуется отдельный анализ владения объектом `archive_entry` и освобождение через `archive_entry_free`.
+
 ## Natch builtin содержит исходную синтаксическую ошибку
 
 NatchGenerator исходного FUTAG формирует проверку builtin без закрывающей скобки условия.

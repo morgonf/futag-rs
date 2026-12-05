@@ -111,4 +111,4 @@ Q1 выполнен. Образ MIRAI успешно собран, точный 
 
 Полный анализ FUTAG останавливается на внутренней ошибке Z3 в `size_name`. Поэтому MIRAI используется только для выбранных entry points и не включается в обязательный gate. Новых подтверждённых дефектов проекта на проанализированном наборе не выявлено. Известные дефекты генераторов описаны в `verification/KNOWN_ISSUES.md`. Подробности находятся в `verification/FUTAG_RESULTS.md`, выбор анализатора задокументирован в `verification/ANALYZER_SELECTION.md`.
 
-После Sprint 5-7 добавлены ContextGenerator, Builder, ConsumerBuilder, Fuzzer и NatchGenerator. Для этих новых модулей MIRAI ещё не повторялся, поэтому прежний результат на них не распространяется.
+После Sprint 5-7 добавлены ContextGenerator, Builder, ConsumerBuilder, Fuzzer и NatchGenerator. Для них выполнен отдельный анализ 9 entry points, включая `gen_context`, `auto_build`, `analyze`, `fuzz`, `parse_crash_log`, `parse_values` и `CallstackTarget::load`. Все завершились с кодом 0 без предупреждений. Это подтверждает только выбранные функции и не снимает ограничение полного анализа Z3.
