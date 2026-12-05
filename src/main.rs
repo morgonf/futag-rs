@@ -1,5 +1,6 @@
 use clap::{Parser, Subcommand};
 use futag::builder::{Builder, BuilderConfig, ConsumerBuilder, ConsumerBuilderConfig};
+use futag::fuzzer::{Fuzzer, FuzzerConfig};
 use futag::generator::{
     CompileOptions, ContextGenerationOptions, GenerationOptions, Generator, GeneratorConfig,
 };
@@ -16,6 +17,33 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    #[command(about = "Run compiled fuzz targets and process crashes")]
+    Fuzz {
+        #[arg(long, value_name = "PATH")]
+        fuzz_driver_path: PathBuf,
+        #[arg(long, value_name = "PATH", conflicts_with = "clang")]
+        futag_llvm: Option<PathBuf>,
+        #[arg(long, value_name = "PATH")]
+        clang: Option<PathBuf>,
+        #[arg(long, default_value_t = 1)]
+        fork: usize,
+        #[arg(long, default_value_t = 300)]
+        totaltime: u64,
+        #[arg(long, default_value_t = 10)]
+        timeout: u64,
+        #[arg(long, default_value_t = 2048)]
+        memlimit: u64,
+        #[arg(long)]
+        coverage: bool,
+        #[arg(long)]
+        leak: bool,
+        #[arg(long, value_name = "PATH")]
+        source_path: Option<PathBuf>,
+        #[arg(long)]
+        natch: bool,
+        #[arg(long, default_value = "")]
+        extra_param: String,
+    },
     #[command(about = "Build and analyze a library automatically")]
     Build {
         #[arg(long, value_name = "PATH")]
@@ -206,6 +234,34 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> futag::Result<()> {
     match cli.command {
+        Command::Fuzz {
+            fuzz_driver_path,
+            futag_llvm,
+            clang,
+            fork,
+            totaltime,
+            timeout,
+            memlimit,
+            coverage,
+            leak,
+            source_path,
+            natch,
+            extra_param,
+        } => {
+            let toolchain = resolve_toolchain(futag_llvm, clang)?;
+            let mut config = FuzzerConfig::new(fuzz_driver_path, toolchain);
+            config.fork = fork;
+            config.totaltime = totaltime;
+            config.timeout = timeout;
+            config.memlimit = memlimit;
+            config.coverage = coverage;
+            config.leak = leak;
+            config.source_path = source_path.unwrap_or_default();
+            config.natch = natch;
+            let mut fuzzer = Fuzzer::new(config)?;
+            let report = fuzzer.fuzz(&extra_param)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
         Command::Build {
             library_root,
             futag_llvm,

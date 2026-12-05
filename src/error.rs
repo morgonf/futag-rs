@@ -57,3 +57,9 @@ impl From<serde_json::Error> for Error {
         Self::Json(error)
     }
 }
+
+impl From<regex::Error> for Error {
+    fn from(error: regex::Error) -> Self {
+        Self::Generation(error.to_string())
+    }
+}

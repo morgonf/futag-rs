@@ -16,9 +16,11 @@
 - Сборка и анализ библиотек через CMake, Make, configure и Meson.
 - Сборка потребителей и получение consumer contexts через C++ analyzer.
 - Параллельная компиляция и разделение результатов на `succeeded` и `failed`.
+- Запуск libFuzzer, повторный запуск crash-артефактов и разбор backtrace.
+- Coverage через `llvm-profdata` и `llvm-cov`, отчёты SVRES.
 - Golden-тесты без Python.
 
-Проект ещё не воспроизводит весь Python API FUTAG. `Fuzzer`, Natch, coverage и SVRES находятся в плане переноса `PORTING.md`.
+Проект ещё не воспроизводит весь Python API FUTAG. GDB-отладка и Natch находятся в плане переноса `PORTING.md`.
 
 Известные дефекты генератора FDP перечислены в `verification/KNOWN_ISSUES.md`. Golden-тесты проверяют совпадение с исходным генератором, а не корректность каждой создаваемой обёртки.
 
@@ -168,6 +170,12 @@ futag context --library-root /path/to/library
 
 ```bash
 futag compile --library-root /path/to/library --futag-llvm /path/to/futag-llvm --workers 4 --keep-failed
+```
+
+Запустить собранные цели с коротким лимитом и собрать coverage.
+
+```bash
+futag fuzz --fuzz-driver-path /path/to/library/futag-fuzz-drivers --futag-llvm /path/to/futag-llvm --totaltime 60 --coverage --source-path /path/to/library
 ```
 
 По умолчанию ожидается такая структура библиотеки.
