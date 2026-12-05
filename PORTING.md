@@ -58,4 +58,6 @@ Rust проверяется командами `cargo build --all-targets --all-
 
 Спринт 7b завершён. GDB-отладка повторяет три прохода исходного FUTAG и добавляет типы и значения переменных в SVRES. Намеренный crash с `--gdb` успешно записал значения аргументов и нулевого указателя.
 
-Спринт 7c завершён. NatchGenerator создаёт big-endian seed corpus и обёртки с `Fuzz_Size_remain`, поддерживает callstack и Natch corpus path. На json-c команды `natch`, `compile` и `fuzz --natch` завершились успешно. Следующий этап проводит полную приёмку и удаляет Python из исходного проекта.
+Спринт 7c завершён. NatchGenerator создаёт big-endian seed corpus и обёртки с `Fuzz_Size_remain`, поддерживает callstack и Natch corpus path. Исходник и corpus для тестовой функции совпали с исходным FUTAG побайтово. Подтверждённая исходная ошибка builtin описана в `verification/KNOWN_ISSUES.md`.
+
+Дифференциальная приёмка основных модулей завершена. Python в futag-rs отсутствует. Удаление Python-пакета из исходного репозитория требует отдельного подтверждения как необратимое действие.

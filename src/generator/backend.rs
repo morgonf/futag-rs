@@ -30,7 +30,7 @@ impl Generator {
                 GenResult {
                     gen_lines: vec![
                         "//GEN_BUILTIN\n".to_owned(),
-                        format!("if (Fuzz_Size_remain < sizeof({type_name}))  return 0;\n"),
+                        format!("if (Fuzz_Size_remain < sizeof({type_name})  return 0;\n"),
                         format!("Fuzz_Size_remain = Fuzz_Size_remain - sizeof({type_name});\n"),
                         format!("{type_name} {param_name};\n"),
                         format!("memcpy(&{param_name}, futag_pos, sizeof({type_name}));\n"),
@@ -74,10 +74,15 @@ impl Generator {
                     "//Read length of str\n".to_owned(),
                     "if (Fuzz_Size_remain < sizeof(int))  return 0;\n".to_owned(),
                     "Fuzz_Size_remain -= sizeof(int);\n".to_owned(),
-                    "int futag_str_size;\nmemcpy(&futag_str_size, futag_pos, sizeof(int));\nfutag_pos += sizeof(int);\n".to_owned(),
+                    "int futag_str_size;\nmemcpy(&futag_str_size, futag_pos, sizeof(int));\n"
+                        .to_owned(),
+                    "futag_pos += sizeof(int);\n".to_owned(),
                     "if (Fuzz_Size_remain < (size_t)futag_str_size)  return 0;\n".to_owned(),
                     "Fuzz_Size_remain = Fuzz_Size_remain - (size_t)futag_str_size;\n".to_owned(),
-                    format!("{} {} = ({}) malloc((futag_str_size + 1)* sizeof(char));\n", info.base_type_name, reference, info.base_type_name),
+                    format!(
+                        "{} {} = ({}) malloc((futag_str_size + 1)* sizeof(char));\n",
+                        info.base_type_name, reference, info.base_type_name
+                    ),
                     format!("memset({reference}, 0, futag_str_size + 1);\n"),
                     format!("memcpy({reference}, futag_pos, futag_str_size);\n"),
                     "futag_pos += futag_str_size;\n".to_owned(),
@@ -146,11 +151,18 @@ impl Generator {
                     "//Read length of str\n".to_owned(),
                     "if (Fuzz_Size_remain < sizeof(int))  return 0;\n".to_owned(),
                     "Fuzz_Size_remain -= sizeof(int);\n".to_owned(),
-                    "int futag_str_size;\nmemcpy(&futag_str_size, futag_pos, sizeof(int));\nfutag_pos += sizeof(int);\n".to_owned(),
+                    "int futag_str_size;\nmemcpy(&futag_str_size, futag_pos, sizeof(int));\n"
+                        .to_owned(),
+                    "futag_pos += sizeof(int);\n".to_owned(),
                     "if (Fuzz_Size_remain < (size_t)futag_str_size)  return 0;\n".to_owned(),
                     "Fuzz_Size_remain = Fuzz_Size_remain - (size_t)futag_str_size;\n".to_owned(),
-                    format!("{} {} = ({}) malloc(futag_str_size + sizeof(wchar_t));\n", info.base_type_name, reference, info.base_type_name),
-                    format!("memset({reference}, 0, (int)((futag_str_size + sizeof(wchar_t))/4));\n"),
+                    format!(
+                        "{} {} = ({}) malloc(futag_str_size + sizeof(wchar_t));\n",
+                        info.base_type_name, reference, info.base_type_name
+                    ),
+                    format!(
+                        "memset({reference}, 0, (int)((futag_str_size + sizeof(wchar_t))/4));\n"
+                    ),
                     format!("memcpy({reference}, futag_pos, futag_str_size);\n"),
                     "futag_pos += futag_str_size;\n".to_owned(),
                 ];
@@ -212,10 +224,15 @@ impl Generator {
                 "//Read length of str\n".to_owned(),
                 "if (Fuzz_Size_remain < sizeof(int))  return 0;\n".to_owned(),
                 "Fuzz_Size_remain -= sizeof(int);\n".to_owned(),
-                "int futag_str_size;\nmemcpy(&futag_str_size, futag_pos, sizeof(int));\nfutag_pos += sizeof(int);\n".to_owned(),
+                "int futag_str_size;\nmemcpy(&futag_str_size, futag_pos, sizeof(int));\n"
+                    .to_owned(),
+                "futag_pos += sizeof(int);\n".to_owned(),
                 "if (Fuzz_Size_remain < (size_t)futag_str_size)  return 0;\n".to_owned(),
                 "Fuzz_Size_remain = Fuzz_Size_remain - (size_t)futag_str_size;\n".to_owned(),
-                format!("{} {param_name}(futag_pos, futag_str_size); \n", info.type_name),
+                format!(
+                    "{} {param_name}(futag_pos, futag_str_size); \n",
+                    info.type_name
+                ),
                 "futag_pos += futag_str_size;\n".to_owned(),
             ]),
             GeneratorBackend::FuzzDataProvider | GeneratorBackend::BlobStamper => {

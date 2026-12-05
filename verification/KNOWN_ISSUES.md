@@ -29,6 +29,16 @@ obj_cxx(o__o ,str_text ,sz_size );
 
 Доказательство находится в `tests/golden/fdp_wide_and_cxx_strings_match_golden.json`, исходник `.futag-fuzz-drivers/obj_cxx/obj_cxx.1/obj_cxx.1.cpp`.
 
+## Natch builtin содержит исходную синтаксическую ошибку
+
+NatchGenerator исходного FUTAG формирует проверку builtin без закрывающей скобки условия.
+
+```cpp
+if (Fuzz_Size_remain < sizeof(size_t)  return 0;
+```
+
+Rust-перенос сохраняет это поведение для дифференциального паритета, поэтому соответствующая Natch-обёртка не компилируется. Эталон находится в `tests/golden/natch_obj_target.cpp`. Исправление должно идти отдельным коммитом с обновлением эталона и проверкой компиляции.
+
 ## ContextGenerator использует header последней функции
 
 При генерации context wrapper включаются headers последней функции последовательности. Если более ранний вызов объявлен в другом header, его имя может остаться без объявления. На реальном json-c последовательность `json_tokener_parse` и `json_object_put` завершилась ошибкой `use of undeclared identifier 'json_tokener_parse'`, поскольку wrapper получил headers только для `json_object_put`.

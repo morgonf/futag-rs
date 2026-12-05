@@ -42,16 +42,24 @@ fn natch_json_creates_big_endian_corpus_and_targets() {
     let mut expected = vec![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, b'a', b'b', b'c'];
     expected.extend(3u64.to_be_bytes());
     assert_eq!(blob, expected);
+    assert_eq!(blob, include_bytes!("golden/natch_obj_target_blob0"));
 
     let report = generator.gen_targets(false, 3).unwrap();
     assert_eq!(report.c_generated_functions, ["obj_target"]);
     let mut sources = Vec::new();
     collect_cpp(&generator.generator.tmp_output_path, &mut sources);
     assert_eq!(sources.len(), 2);
-    let source = fs::read_to_string(&sources[0]).unwrap();
+    let source = fs::read_to_string(
+        generator
+            .generator
+            .tmp_output_path
+            .join("obj_target/obj_target.1/obj_target.1.cpp"),
+    )
+    .unwrap();
     assert!(source.contains("size_t Fuzz_Size_remain = Fuzz_Size;;"));
     assert!(source.contains("futag_str_size"));
     assert!(!source.contains("FuzzedDataProvider"));
+    assert_eq!(source, include_str!("golden/natch_obj_target.cpp"));
     let _ = generator.gen_targets_from_callstack("obj_target").unwrap();
     assert!(generator.gen_targets_from_callstack("missing").is_err());
 }

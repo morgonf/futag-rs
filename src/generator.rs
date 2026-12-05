@@ -757,6 +757,11 @@ impl Generator {
         info: &GenTypeInfo,
         current_name: &str,
     ) -> (&'static str, String, GenResult) {
+        if self.backend == GeneratorBackend::Natch {
+            let name = format!("b_{current_name}");
+            let generation = self.gen_builtin(&name, info);
+            return ("value", name, generation);
+        }
         let param = &function.params[param_id];
         if Self::is_fd_param(param, info) {
             let name = format!("fd_{current_name}{}", self.state.file_idx);
