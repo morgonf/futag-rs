@@ -6,6 +6,16 @@ use std::process::Command;
 #[test]
 #[ignore = "requires a built futag-llvm toolchain"]
 fn generate_compile_and_run_c_target() {
+    generate_compile_and_run_backend("memcpy");
+}
+
+#[test]
+#[ignore = "requires a built futag-llvm toolchain"]
+fn generate_compile_and_run_fdp_target() {
+    generate_compile_and_run_backend("fdp");
+}
+
+fn generate_compile_and_run_backend(backend: &str) {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let futag_llvm = std::env::var_os("FUTAG_LLVM")
         .map(PathBuf::from)
@@ -111,7 +121,9 @@ fn generate_compile_and_run_c_target() {
     run(Command::new(binary)
         .arg("generate")
         .arg("--library-root")
-        .arg(root));
+        .arg(root)
+        .arg("--backend")
+        .arg(backend));
     let output = Command::new(binary)
         .arg("compile")
         .arg("--library-root")

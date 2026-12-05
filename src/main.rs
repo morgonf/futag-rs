@@ -24,6 +24,8 @@ enum Command {
     Generate {
         #[arg(long, value_name = "PATH")]
         library_root: PathBuf,
+        #[arg(long, default_value = "memcpy", value_parser = ["memcpy", "fdp", "blob"])]
+        backend: String,
         #[arg(long, value_name = "PATH")]
         analysis: Option<PathBuf>,
         #[arg(long, default_value = "futag-fuzz-drivers")]
@@ -111,6 +113,7 @@ fn run(cli: Cli) -> futag::Result<()> {
         }
         Command::Generate {
             library_root,
+            backend,
             analysis,
             output,
             build_path,
@@ -125,6 +128,7 @@ fn run(cli: Cli) -> futag::Result<()> {
             no_clean,
         } => {
             let mut config = GeneratorConfig::new(library_root);
+            config.backend = backend.parse()?;
             config.json_file = analysis;
             config.output_path = output;
             config.build_path = build_path;

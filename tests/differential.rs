@@ -34,13 +34,16 @@ fn prepare(root: &Path, analysis: &Value) {
     fs::write(root.join(".futag-build/compile_commands.json"), "[]").unwrap();
 }
 
-fn run_python(root: &Path, internal_contexts: bool, target_type: &str) {
+fn run_python(root: &Path, internal_contexts: bool, target_type: &str, backend: &str) {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let package = manifest.parent().unwrap().join("futag-package");
     let script = r#"
 import sys
 from futag.generator import Generator
-Generator(sys.argv[1], log_to_console=False, target_type=int(sys.argv[3])).gen_targets(internal_contexts=bool(int(sys.argv[2])))
+from futag.fdp_generator import FuzzDataProviderGenerator
+from futag.blob_stamper_generator import BlobStamperGenerator
+classes = {"memcpy": Generator, "fdp": FuzzDataProviderGenerator, "blob": BlobStamperGenerator}
+classes[sys.argv[4]](sys.argv[1], log_to_console=False, target_type=int(sys.argv[3])).gen_targets(internal_contexts=bool(int(sys.argv[2])))
 "#;
     let status = Command::new("python3")
         .arg("-c")
@@ -52,6 +55,7 @@ Generator(sys.argv[1], log_to_console=False, target_type=int(sys.argv[3])).gen_t
         } else {
             "0"
         })
+        .arg(backend)
         .env("PYTHONPATH", package.join("src"))
         .status()
         .unwrap();
@@ -62,14 +66,16 @@ Generator(sys.argv[1], log_to_console=False, target_type=int(sys.argv[3])).gen_t
     );
 }
 
-fn run_rust(root: &Path, internal_contexts: bool, target_type: &str) {
+fn run_rust(root: &Path, internal_contexts: bool, target_type: &str, backend: &str) {
     let mut command = Command::new(env!("CARGO_BIN_EXE_futag"));
     command
         .arg("generate")
         .arg("--library-root")
         .arg(root)
         .arg("--target-type")
-        .arg(target_type);
+        .arg(target_type)
+        .arg("--backend")
+        .arg(backend);
     if internal_contexts {
         command.arg("--internal-contexts");
     }
@@ -113,27 +119,41 @@ fn assert_parity(edit: fn(&mut Value), internal_contexts: bool) {
 }
 
 fn assert_parity_target(edit: fn(&mut Value), internal_contexts: bool, target_type: &str) {
+    assert_parity_case(edit, internal_contexts, target_type, "memcpy");
+}
+
+fn assert_parity_case(
+    edit: fn(&mut Value),
+    internal_contexts: bool,
+    target_type: &str,
+    backend: &str,
+) {
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
         .join("futag-package/tests/fixtures/consumer_contexts/analysis.json");
     let mut analysis: Value = serde_json::from_slice(&fs::read(fixture).unwrap()).unwrap();
     edit(&mut analysis);
-    assert_analysis_parity_target(&analysis, internal_contexts, target_type);
+    assert_analysis_parity_case(&analysis, internal_contexts, target_type, backend);
 }
 
 fn assert_analysis_parity(analysis: &Value, internal_contexts: bool) {
-    assert_analysis_parity_target(analysis, internal_contexts, "libfuzzer");
+    assert_analysis_parity_case(analysis, internal_contexts, "libfuzzer", "memcpy");
 }
 
-fn assert_analysis_parity_target(analysis: &Value, internal_contexts: bool, target_type: &str) {
+fn assert_analysis_parity_case(
+    analysis: &Value,
+    internal_contexts: bool,
+    target_type: &str,
+    backend: &str,
+) {
     let temp = tempfile::tempdir().unwrap();
     let python = temp.path().join("python");
     let rust = temp.path().join("rust");
     prepare(&python, analysis);
     prepare(&rust, analysis);
-    run_python(&python, internal_contexts, target_type);
-    run_rust(&rust, internal_contexts, target_type);
+    run_python(&python, internal_contexts, target_type, backend);
+    run_rust(&rust, internal_contexts, target_type, backend);
 
     let python_sources = sources(&python);
     let rust_sources = sources(&rust);
@@ -146,12 +166,36 @@ fn assert_analysis_parity_target(analysis: &Value, internal_contexts: bool, targ
         .into_iter()
         .filter(|path| python_sources.get(path) != rust_sources.get(path))
         .collect();
+    let detail =
+        differences.first().map(
+            |path| match (python_sources.get(path), rust_sources.get(path)) {
+                (Some(python), Some(rust)) => {
+                    let python = String::from_utf8_lossy(python);
+                    let rust = String::from_utf8_lossy(rust);
+                    python
+                        .lines()
+                        .zip(rust.lines())
+                        .enumerate()
+                        .find(|(_, (python, rust))| python != rust)
+                        .map(|(index, (python, rust))| {
+                            format!(
+                                "{}:{} Python={python:?} Rust={rust:?}",
+                                path.display(),
+                                index + 1
+                            )
+                        })
+                        .unwrap_or_else(|| format!("{} differs in length", path.display()))
+                }
+                _ => format!("{} exists in only one implementation", path.display()),
+            },
+        );
     assert!(
         differences.is_empty(),
-        "source differences (Python {}, Rust {}): {:?}",
+        "source differences (Python {}, Rust {}): {:?}\n{}",
         python_sources.len(),
         rust_sources.len(),
-        differences
+        differences,
+        detail.unwrap_or_default()
     );
     assert_eq!(report(&python), report(&rust));
 }
@@ -353,4 +397,111 @@ fn c_and_cxx_sample_matches_python() {
         ]
     });
     assert_analysis_parity(&analysis, false);
+}
+
+#[test]
+fn fdp_default_matches_python() {
+    assert_parity_case(|_| {}, false, "libfuzzer", "fdp");
+}
+
+#[test]
+fn blob_default_matches_python() {
+    assert_parity_case(|_| {}, false, "libfuzzer", "blob");
+}
+
+#[test]
+fn fdp_internal_contexts_match_python() {
+    assert_parity_case(|_| {}, true, "libfuzzer", "fdp");
+}
+
+#[test]
+fn fdp_writable_string_matches_python() {
+    fn edit(analysis: &mut Value) {
+        let mut target = function(analysis, "obj_target").clone();
+        target["name"] = "obj_writable".into();
+        target["qname"] = "obj_writable".into();
+        target["hash"] = "obj-writable".into();
+        target["params"][1]["param_name"] = "dst".into();
+        target["params"][1]["param_type"] = "char *".into();
+        target["params"][1]["gen_list"][0]["type_name"] = "char *".into();
+        target["params"][1]["gen_list"][0]["base_type_name"] = "char *".into();
+        target["params"][1]["gen_list"][0]["local_qualifier"] = "".into();
+        analysis["functions"].as_array_mut().unwrap().push(target);
+    }
+    assert_parity_case(edit, true, "libfuzzer", "fdp");
+}
+
+#[test]
+fn fdp_input_file_matches_python() {
+    fn edit(analysis: &mut Value) {
+        let mut target = function(analysis, "obj_target").clone();
+        target["name"] = "obj_file".into();
+        target["qname"] = "obj_file".into();
+        target["hash"] = "obj-file".into();
+        target["params"][1]["param_name"] = "filename".into();
+        target["params"][1]["param_usage"] = "FILE_PATH_READ".into();
+        analysis["functions"].as_array_mut().unwrap().push(target);
+    }
+    assert_parity_case(edit, true, "libfuzzer", "fdp");
+}
+
+#[test]
+fn fdp_file_descriptor_matches_python() {
+    fn edit(analysis: &mut Value) {
+        let mut target = function(analysis, "obj_modify").clone();
+        target["name"] = "obj_fd".into();
+        target["qname"] = "obj_fd".into();
+        target["hash"] = "obj-fd".into();
+        target["params"][1]["param_name"] = "fd".into();
+        analysis["functions"].as_array_mut().unwrap().push(target);
+    }
+    assert_parity_case(edit, true, "libfuzzer", "fdp");
+}
+
+#[test]
+fn fdp_enum_matches_python() {
+    fn edit(analysis: &mut Value) {
+        let mut target = function(analysis, "obj_modify").clone();
+        target["name"] = "obj_enum".into();
+        target["qname"] = "obj_enum".into();
+        target["hash"] = "obj-enum".into();
+        target["params"][1]["param_name"] = "mode".into();
+        target["params"][1]["param_type"] = "enum Color".into();
+        target["params"][1]["gen_list"][0]["gen_type"] = 4.into();
+        target["params"][1]["gen_list"][0]["type_name"] = "enum Color".into();
+        analysis["functions"].as_array_mut().unwrap().push(target);
+        analysis["enums"] = serde_json::json!([{
+            "name": "Color",
+            "qname": "Color",
+            "hash": "enum-color",
+            "enum_values": [
+                {"field_name": "RED", "value": 0},
+                {"field_name": "GREEN", "value": 1}
+            ]
+        }]);
+    }
+    assert_parity_case(edit, true, "libfuzzer", "fdp");
+}
+
+#[test]
+fn fdp_wide_and_cxx_strings_match_python() {
+    fn edit(analysis: &mut Value) {
+        for (name, gen_type, type_name, base_type) in [
+            ("obj_wide", 2, "wchar_t *", "wchar_t *"),
+            ("obj_cxx", 3, "std::string", "std::string"),
+        ] {
+            let mut target = function(analysis, "obj_target").clone();
+            target["name"] = name.into();
+            target["qname"] = name.into();
+            target["hash"] = name.into();
+            target["params"][1]["param_name"] = "text".into();
+            target["params"][1]["param_type"] = type_name.into();
+            target["params"][1]["gen_list"][0]["gen_type"] = gen_type.into();
+            target["params"][1]["gen_list"][0]["type_name"] = type_name.into();
+            target["params"][1]["gen_list"][0]["base_type_name"] = base_type.into();
+            target["params"][1]["gen_list"][0]["local_qualifier"] = "".into();
+            analysis["functions"].as_array_mut().unwrap().push(target);
+        }
+    }
+    assert_parity_case(edit, true, "libfuzzer", "fdp");
 }

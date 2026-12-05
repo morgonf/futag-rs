@@ -7,8 +7,10 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 use std::sync::OnceLock;
 
+mod backend;
 mod compiler;
 pub use compiler::{CompileOptions, CompileReport};
 
@@ -116,9 +118,33 @@ impl GenResult {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum GeneratorBackend {
+    #[default]
+    Memcpy,
+    FuzzDataProvider,
+    BlobStamper,
+}
+
+impl FromStr for GeneratorBackend {
+    type Err = Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        match value {
+            "memcpy" => Ok(Self::Memcpy),
+            "fdp" => Ok(Self::FuzzDataProvider),
+            "blob" => Ok(Self::BlobStamper),
+            _ => Err(Error::InvalidConfig(format!(
+                "Unknown generator backend: {value}"
+            ))),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct GeneratorConfig {
     pub library_root: PathBuf,
+    pub backend: GeneratorBackend,
     pub target_type: TargetType,
     pub json_file: Option<PathBuf>,
     pub output_path: String,
@@ -135,6 +161,7 @@ impl GeneratorConfig {
     pub fn new(library_root: impl Into<PathBuf>) -> Self {
         Self {
             library_root: library_root.into(),
+            backend: GeneratorBackend::Memcpy,
             target_type: TargetType::LibFuzzer,
             json_file: None,
             output_path: "futag-fuzz-drivers".to_owned(),
@@ -236,6 +263,7 @@ pub struct Generator {
     pub install_path: PathBuf,
     pub analysis: Analysis,
     pub toolchain: ToolchainConfig,
+    backend: GeneratorBackend,
     target_type: TargetType,
     delimiter: String,
     exclude_headers: Vec<String>,
@@ -248,6 +276,7 @@ pub struct Generator {
     compile_commands: HashMap<String, CompileCommand>,
     calls_by_caller: Option<HashMap<String, HashSet<String>>>,
     sig_releasers: HashMap<String, Option<Release>>,
+    last_string_name: String,
 }
 
 impl Generator {
@@ -303,6 +332,7 @@ impl Generator {
             install_path,
             analysis,
             toolchain: config.toolchain,
+            backend: config.backend,
             target_type: config.target_type,
             delimiter: config.delimiter,
             exclude_headers: config.exclude_headers,
@@ -315,13 +345,25 @@ impl Generator {
             compile_commands,
             calls_by_caller: None,
             sig_releasers: HashMap::new(),
+            last_string_name: String::new(),
         })
     }
 
-    fn default_headers() -> &'static [&'static str] {
-        &[
-            "stdio.h", "stddef.h", "time.h", "stdlib.h", "string.h", "stdint.h",
-        ]
+    fn default_headers(&self) -> &'static [&'static str] {
+        match self.backend {
+            GeneratorBackend::Memcpy => &[
+                "stdio.h", "stddef.h", "time.h", "stdlib.h", "string.h", "stdint.h",
+            ],
+            GeneratorBackend::FuzzDataProvider | GeneratorBackend::BlobStamper => &[
+                "stdio.h",
+                "stddef.h",
+                "time.h",
+                "stdlib.h",
+                "string.h",
+                "stdint.h",
+                "fuzzer/FuzzedDataProvider.h",
+            ],
+        }
     }
 
     fn append_gen(&mut self, generation: GenResult) {
@@ -398,7 +440,7 @@ impl Generator {
                         let inner = header
                             .get(1..header.len().saturating_sub(1))
                             .unwrap_or(header);
-                        !Self::default_headers().contains(&inner)
+                        !self.default_headers().contains(&inner)
                     })
                     .cloned()
                     .collect()
@@ -415,7 +457,8 @@ impl Generator {
         }
         included.retain(|header| !Self::is_implementation_include(header));
 
-        let mut lines: Vec<String> = Self::default_headers()
+        let mut lines: Vec<String> = self
+            .default_headers()
             .iter()
             .map(|header| format!("#include <{header}>\n"))
             .collect();
@@ -498,7 +541,7 @@ impl Generator {
         }
     }
 
-    fn gen_strsize(
+    fn gen_strsize_memcpy(
         param_name: &str,
         param_type: &str,
         size_index: usize,
@@ -511,7 +554,7 @@ impl Generator {
         ))
     }
 
-    fn gen_builtin(param_name: &str, info: &GenTypeInfo) -> GenResult {
+    fn gen_builtin_memcpy(param_name: &str, info: &GenTypeInfo) -> GenResult {
         let type_name = info.type_name.replace("(anonymous namespace)::", "");
         GenResult {
             gen_lines: vec![
@@ -525,7 +568,7 @@ impl Generator {
         }
     }
 
-    fn gen_cstring(param_name: &str, info: &GenTypeInfo, size_index: usize) -> GenResult {
+    fn gen_cstring_memcpy(param_name: &str, info: &GenTypeInfo, size_index: usize) -> GenResult {
         let reference = if info.local_qualifier.is_empty() {
             param_name.to_owned()
         } else {
@@ -557,7 +600,7 @@ impl Generator {
         }
     }
 
-    fn gen_wstring(param_name: &str, info: &GenTypeInfo, size_index: usize) -> GenResult {
+    fn gen_wstring_memcpy(param_name: &str, info: &GenTypeInfo, size_index: usize) -> GenResult {
         let reference = if info.local_qualifier.is_empty() {
             param_name.to_owned()
         } else {
@@ -591,7 +634,7 @@ impl Generator {
         }
     }
 
-    fn gen_cxxstring(param_name: &str, info: &GenTypeInfo, size_index: usize) -> GenResult {
+    fn gen_cxxstring_memcpy(param_name: &str, info: &GenTypeInfo, size_index: usize) -> GenResult {
         GenResult::lines(vec![
             format!(
                 "{} {param_name}(futag_pos, dyn_cxxstring_size[{}]); \n",
@@ -602,7 +645,7 @@ impl Generator {
         ])
     }
 
-    fn gen_enum(
+    fn gen_enum_memcpy(
         record: &EnumRecord,
         param_name: &str,
         info: &GenTypeInfo,
@@ -714,13 +757,13 @@ impl Generator {
                 return (
                     "size",
                     name.clone(),
-                    Self::gen_strsize(&name, &param.param_type, index, array),
+                    self.gen_strsize(&name, &param.param_type, index, array),
                 );
             }
         }
 
         let name = format!("b_{current_name}");
-        let mut generation = Self::gen_builtin(&name, info);
+        let mut generation = self.gen_builtin(&name, info);
         let words = Self::name_words(&param.param_name);
         if sized && words.iter().any(|word| is_index_word(word)) {
             generation.gen_lines.push(format!(
@@ -747,6 +790,9 @@ impl Generator {
     }
 
     fn gen_input_file(&mut self, param_name: &str, info: &GenTypeInfo) -> GenResult {
+        if self.backend != GeneratorBackend::Memcpy && info.gen_type == GEN_CSTRING {
+            return self.gen_input_file_fdp(param_name, info);
+        }
         let cleanup = self.early_exit_free();
         self.add_headers(vec!["<unistd.h>".to_owned()]);
         let index = self.state.file_idx - 1;
@@ -780,6 +826,9 @@ impl Generator {
     }
 
     fn gen_file_descriptor(&mut self, param_name: &str, info: &GenTypeInfo) -> GenResult {
+        if self.backend != GeneratorBackend::Memcpy {
+            return self.gen_file_descriptor_fdp(param_name, info);
+        }
         self.add_headers(vec!["<fcntl.h>".to_owned(), "<unistd.h>".to_owned()]);
         let cleanup = self.early_exit_free();
         let index = self.state.file_idx - 1;
@@ -1350,7 +1399,7 @@ impl Generator {
                                         self.state.dyn_cstring_size_idx
                                     );
                                     self.state.dyn_cstring_size_idx += 1;
-                                    let generation = Self::gen_cstring(
+                                    let generation = self.gen_cstring(
                                         &current_name,
                                         info,
                                         self.state.dyn_cstring_size_idx,
@@ -1363,7 +1412,7 @@ impl Generator {
                                         self.state.dyn_wstring_size_idx
                                     );
                                     self.state.dyn_wstring_size_idx += 1;
-                                    let generation = Self::gen_wstring(
+                                    let generation = self.gen_wstring(
                                         &current_name,
                                         info,
                                         self.state.dyn_wstring_size_idx,
@@ -1376,7 +1425,7 @@ impl Generator {
                                         self.state.dyn_cxxstring_size_idx
                                     );
                                     self.state.dyn_cxxstring_size_idx += 1;
-                                    let generation = Self::gen_cxxstring(
+                                    let generation = self.gen_cxxstring(
                                         &current_name,
                                         info,
                                         self.state.dyn_cxxstring_size_idx,
@@ -1391,7 +1440,7 @@ impl Generator {
                         current_name = format!("e_{current_name}");
                         if let Some(enum_index) = self.find_enum(info) {
                             let compiler = self.compile_command(&function.location.fullpath);
-                            result.append(Self::gen_enum(
+                            result.append(self.gen_enum(
                                 &self.analysis.enums[enum_index],
                                 &current_name,
                                 info,
@@ -1541,7 +1590,7 @@ impl Generator {
                                 _ => (self.state.dyn_cxxstring_size_idx, "dyn_cxxstring_size"),
                             };
                             current_name = format!("sz_{current_name}");
-                            result.append(Self::gen_strsize(
+                            result.append(self.gen_strsize(
                                 &current_name,
                                 &field_info.type_name,
                                 index,
@@ -1550,12 +1599,12 @@ impl Generator {
                             break;
                         }
                         current_name = format!("b_{current_name}");
-                        result.append(Self::gen_builtin(&current_name, field_info));
+                        result.append(self.gen_builtin(&current_name, field_info));
                     }
                     GEN_CSTRING | GEN_REFSTRING => {
                         current_name = format!("strc_{current_name}");
                         self.state.dyn_cstring_size_idx += 1;
-                        result.append(Self::gen_cstring(
+                        result.append(self.gen_cstring(
                             &current_name,
                             field_info,
                             self.state.dyn_cstring_size_idx,
@@ -1564,7 +1613,7 @@ impl Generator {
                     GEN_WSTRING => {
                         current_name = format!("strc_{current_name}");
                         self.state.dyn_wstring_size_idx += 1;
-                        result.append(Self::gen_wstring(
+                        result.append(self.gen_wstring(
                             &current_name,
                             field_info,
                             self.state.dyn_wstring_size_idx,
@@ -1573,7 +1622,7 @@ impl Generator {
                     GEN_CXXSTRING => {
                         current_name = format!("strcxx_{current_name}");
                         self.state.dyn_cxxstring_size_idx += 1;
-                        result.append(Self::gen_cxxstring(
+                        result.append(self.gen_cxxstring(
                             &current_name,
                             field_info,
                             self.state.dyn_cxxstring_size_idx,
@@ -1584,7 +1633,7 @@ impl Generator {
                         if let Some(enum_index) = self.find_enum(field_info) {
                             let compiler =
                                 self.compile_command(&current_function.location.fullpath);
-                            result.append(Self::gen_enum(
+                            result.append(self.gen_enum(
                                 &self.analysis.enums[enum_index],
                                 &current_name,
                                 field_info,
@@ -1831,7 +1880,7 @@ impl Generator {
                 if self.state.file_idx > 0 {
                     checks.push(self.state.file_idx.to_string());
                 }
-                let mut check = if self.state.buffer_size.is_empty() {
+                let check = if self.state.buffer_size.is_empty() {
                     checks.join("+")
                 } else if checks.is_empty() {
                     self.state.buffer_size.join(" + ")
@@ -1842,15 +1891,15 @@ impl Generator {
                         self.state.buffer_size.join(" + ")
                     )
                 };
-                if check.is_empty() {
-                    check.push('0');
-                }
                 output.push_str(&format!("    if (Fuzz_Size < {check}) return 0;\n"));
             }
             for line in self.gen_dynamic_sizes() {
                 output.push_str(&line);
             }
             output.push_str("    uint8_t * futag_pos = Fuzz_Data;\n");
+            if self.backend != GeneratorBackend::Memcpy {
+                output.push_str("    FuzzedDataProvider provider(Fuzz_Data, Fuzz_Size);\n");
+            }
             for line in &self.state.gen_lines {
                 output.push_str("    ");
                 output.push_str(line);
@@ -2003,7 +2052,7 @@ impl Generator {
                             match info.gen_type {
                                 GEN_CSTRING | GEN_REFSTRING => {
                                     self.state.dyn_cstring_size_idx += 1;
-                                    let generation = Self::gen_cstring(
+                                    let generation = self.gen_cstring(
                                         &current_name,
                                         info,
                                         self.state.dyn_cstring_size_idx,
@@ -2012,7 +2061,7 @@ impl Generator {
                                 }
                                 GEN_WSTRING => {
                                     self.state.dyn_wstring_size_idx += 1;
-                                    let generation = Self::gen_wstring(
+                                    let generation = self.gen_wstring(
                                         &current_name,
                                         info,
                                         self.state.dyn_wstring_size_idx,
@@ -2026,7 +2075,7 @@ impl Generator {
                     GEN_CXXSTRING => {
                         current_name = format!("str_{current_name}");
                         self.state.dyn_cxxstring_size_idx += 1;
-                        let generation = Self::gen_cxxstring(
+                        let generation = self.gen_cxxstring(
                             &current_name,
                             info,
                             self.state.dyn_cxxstring_size_idx,
@@ -2037,7 +2086,7 @@ impl Generator {
                         current_name = format!("e_{current_name}");
                         if let Some(enum_index) = self.find_enum(info) {
                             let compiler = self.compile_command(&function.location.fullpath);
-                            let generation = Self::gen_enum(
+                            let generation = self.gen_enum(
                                 &self.analysis.enums[enum_index],
                                 &current_name,
                                 info,
