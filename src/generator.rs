@@ -9,6 +9,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+mod compiler;
+pub use compiler::{CompileOptions, CompileReport};
+
 pub const GEN_BUILTIN: u8 = 0;
 pub const GEN_CSTRING: u8 = 1;
 pub const GEN_WSTRING: u8 = 2;
