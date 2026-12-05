@@ -37,6 +37,8 @@ enum Command {
         coverage: bool,
         #[arg(long)]
         leak: bool,
+        #[arg(long)]
+        gdb: bool,
         #[arg(long, value_name = "PATH")]
         source_path: Option<PathBuf>,
         #[arg(long)]
@@ -244,6 +246,7 @@ fn run(cli: Cli) -> futag::Result<()> {
             memlimit,
             coverage,
             leak,
+            gdb,
             source_path,
             natch,
             extra_param,
@@ -256,6 +259,7 @@ fn run(cli: Cli) -> futag::Result<()> {
             config.memlimit = memlimit;
             config.coverage = coverage;
             config.leak = leak;
+            config.gdb = gdb;
             config.source_path = source_path.unwrap_or_default();
             config.natch = natch;
             let mut fuzzer = Fuzzer::new(config)?;

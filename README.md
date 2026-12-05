@@ -18,9 +18,10 @@
 - Параллельная компиляция и разделение результатов на `succeeded` и `failed`.
 - Запуск libFuzzer, повторный запуск crash-артефактов и разбор backtrace.
 - Coverage через `llvm-profdata` и `llvm-cov`, отчёты SVRES.
+- GDB-разбор crash-артефактов с типами и значениями переменных.
 - Golden-тесты без Python.
 
-Проект ещё не воспроизводит весь Python API FUTAG. GDB-отладка и Natch находятся в плане переноса `PORTING.md`.
+Проект ещё не воспроизводит весь Python API FUTAG. NatchGenerator находится в плане переноса `PORTING.md`.
 
 Известные дефекты генератора FDP перечислены в `verification/KNOWN_ISSUES.md`. Golden-тесты проверяют совпадение с исходным генератором, а не корректность каждой создаваемой обёртки.
 

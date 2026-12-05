@@ -54,4 +54,6 @@ Rust проверяется командами `cargo build --all-targets --all-
 
 Спринт 6 завершён. Builder и ConsumerBuilder перенесены вместе с CMake, Make, configure, Meson, build-status и объединением analyzer JSON. На json-c все шаги сборки завершились успешно. После нормализации порядка JSON analysis и consumer файлы совпали с исходной реализацией. Реальный consumer дал context wrapper, который собран и запущен с libFuzzer.
 
-Спринт 7a завершён. Команда `futag fuzz` запускает libFuzzer, повторно выполняет crash-артефакты, разбирает backtrace и формирует SVRES. Coverage собирается через `llvm-profdata` и `llvm-cov`. Намеренно падающая цель дала crash-артефакт, backtrace и `futag.svres`, а json-c coverage завершился без ошибок. Natch corpus path поддержан. GDB-отладка и NatchGenerator остаются следующими этапами.
+Спринт 7a завершён. Команда `futag fuzz` запускает libFuzzer, повторно выполняет crash-артефакты, разбирает backtrace и формирует SVRES. Coverage собирается через `llvm-profdata` и `llvm-cov`. Намеренно падающая цель дала crash-артефакт, backtrace и `futag.svres`, а json-c coverage завершился без ошибок. Natch corpus path поддержан.
+
+Спринт 7b завершён. GDB-отладка повторяет три прохода исходного FUTAG и добавляет типы и значения переменных в SVRES. Намеренный crash с `--gdb` успешно записал значения аргументов и нулевого указателя. Следующий этап переносит NatchGenerator и завершает дифференциальную приёмку.

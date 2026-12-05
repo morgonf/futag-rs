@@ -20,6 +20,7 @@ pub struct FuzzerConfig {
     pub memlimit: u64,
     pub coverage: bool,
     pub leak: bool,
+    pub gdb: bool,
     pub source_path: PathBuf,
     pub natch: bool,
 }
@@ -35,6 +36,7 @@ impl FuzzerConfig {
             memlimit: 2048,
             coverage: false,
             leak: false,
+            gdb: false,
             source_path: PathBuf::new(),
             natch: false,
         }
@@ -88,11 +90,24 @@ pub struct Fuzzer {
     backtrace_hashes: HashSet<u64>,
 }
 
+#[derive(Debug, Clone, Copy)]
+enum GdbPass {
+    Trace,
+    Types,
+    Values,
+}
+
 impl Fuzzer {
     pub fn new(config: FuzzerConfig) -> Result<Self> {
         if !config.fuzz_driver_path.exists() {
             return Err(Error::InvalidPath(
                 "-- [Futag]: Incorrect path to fuzz-drivers".to_owned(),
+            ));
+        }
+        if config.gdb && !executable_in_path("gdb") {
+            return Err(Error::InvalidPath(
+                "-- [Futag]: GDB is not found in your system, Futag can not debug with GDB"
+                    .to_owned(),
             ));
         }
         let mut config = config;
@@ -309,7 +324,7 @@ impl Fuzzer {
                 .stdout(Stdio::null())
                 .stderr(Stdio::from(stderr))
                 .output()?;
-            if let Some(backtrace) = self.parse_and_record(&log)? {
+            if let Some(backtrace) = self.parse_and_record(target, &log)? {
                 self.write_svres(&backtrace)?;
                 report.backtraces += 1;
             }
@@ -340,9 +355,151 @@ impl Fuzzer {
         environment
     }
 
-    fn parse_and_record(&self, log: &Path) -> Result<Option<Backtrace>> {
-        let (backtrace, _) = Self::parse_crash_log(log)?;
+    fn parse_and_record(&self, target: &Path, log: &Path) -> Result<Option<Backtrace>> {
+        let (mut backtrace, artifact) = Self::parse_crash_log(log)?;
+        if self.config.gdb {
+            if let Some(mut value) = backtrace.take() {
+                value = self.run_gdb_debug(target, &artifact, value)?;
+                backtrace = Some(value);
+            }
+        }
         Ok(backtrace)
+    }
+
+    fn run_gdb_debug(
+        &self,
+        target: &Path,
+        artifact: &str,
+        mut backtrace: Backtrace,
+    ) -> Result<Backtrace> {
+        if backtrace.role_traces.is_empty() {
+            return Ok(backtrace);
+        }
+        let directory = std::env::temp_dir().join(format!("futag-gdb-{}", std::process::id()));
+        fs::create_dir_all(&directory)?;
+        self.gdb_pass(target, artifact, &backtrace, &directory, GdbPass::Trace)?;
+        self.gdb_pass(target, artifact, &backtrace, &directory, GdbPass::Types)?;
+        self.gdb_pass(target, artifact, &backtrace, &directory, GdbPass::Values)?;
+        for (role_index, trace) in backtrace.role_traces.iter_mut().enumerate() {
+            for (stack_index, frame) in trace.stack.iter_mut().enumerate() {
+                let path = directory.join(format!("values_{}_{}", role_index + 1, stack_index + 1));
+                if let Ok(values) = fs::read_to_string(path) {
+                    if values.contains("Error in sourced command file") {
+                        return Err(Error::Build(values));
+                    }
+                    frame.info = values
+                        .chars()
+                        .map(|character| Self::xml_escape(&character.to_string()))
+                        .collect();
+                }
+            }
+        }
+        let _ = fs::remove_dir_all(directory);
+        Ok(backtrace)
+    }
+
+    fn gdb_pass(
+        &self,
+        target: &Path,
+        artifact: &str,
+        backtrace: &Backtrace,
+        directory: &Path,
+        pass: GdbPass,
+    ) -> Result<()> {
+        let mut script = vec![
+            format!("file {}", target.display()),
+            format!("set args {artifact}"),
+            "set pagination off".to_owned(),
+            "set logging off".to_owned(),
+        ];
+        let variable = Regex::new(r"^([a-zA-Z_0-9]*) = .*$")?;
+        let pointer = Regex::new(r"^([a-zA-Z_0-9]*) = 0x.*$")?;
+        let empty = Regex::new(r"^(.*) = 0x[0-9]$")?;
+        let error = Regex::new(r"^([a-zA-Z_0-9]*) = .*(<error:).*$")?;
+        for (role_index, trace) in backtrace.role_traces.iter().enumerate() {
+            for (stack_index, frame) in trace.stack.iter().enumerate() {
+                let role = role_index + 1;
+                let stack = stack_index + 1;
+                let stem = match pass {
+                    GdbPass::Trace => format!("trace_{role}_{stack}"),
+                    GdbPass::Types => format!("types_{role}_{stack}"),
+                    GdbPass::Values => format!("values_{role}_{stack}"),
+                };
+                script.push(format!(
+                    "set logging file {}",
+                    directory.join(stem).display()
+                ));
+                script.push("set logging overwrite on".to_owned());
+                script.push(format!("b {}:{}", frame.file, frame.location.line));
+                script.push(if stack == 1 {
+                    "r".to_owned()
+                } else {
+                    "c".to_owned()
+                });
+                script.push("set logging on".to_owned());
+                match pass {
+                    GdbPass::Trace => {
+                        script.push("info args".to_owned());
+                        script.push("info local".to_owned());
+                    }
+                    GdbPass::Types => {
+                        let path = directory.join(format!("trace_{role}_{stack}"));
+                        for line in fs::read_to_string(path).unwrap_or_default().lines() {
+                            if let Some(capture) = variable.captures(line) {
+                                script.push(format!("echo {}: \n", &capture[1]));
+                                script.push(format!("ptype {}", &capture[1]));
+                                script.push("echo \n".to_owned());
+                            }
+                        }
+                    }
+                    GdbPass::Values => {
+                        let trace_path = directory.join(format!("trace_{role}_{stack}"));
+                        let types_path = directory.join(format!("types_{role}_{stack}"));
+                        let types = fs::read_to_string(types_path).unwrap_or_default();
+                        for line in fs::read_to_string(trace_path).unwrap_or_default().lines() {
+                            let Some(capture) = variable.captures(line) else {
+                                continue;
+                            };
+                            let name = &capture[1];
+                            let is_pointer = pointer.is_match(line)
+                                && !empty.is_match(line)
+                                && !error.is_match(line);
+                            let is_void = types.lines().any(|line| {
+                                line.split_once(':').is_some_and(|(variable, value)| {
+                                    variable == name
+                                        && value
+                                            .split(" = ")
+                                            .nth(1)
+                                            .is_some_and(|value| value.trim() == "void *")
+                                })
+                            });
+                            script.push(format!("output \"value of {name}:\" \n"));
+                            if is_pointer && !is_void {
+                                script.push(format!("output *{name} \n"));
+                            } else {
+                                script.push(format!("output {name} \n"));
+                            }
+                            script.push("output \"; \"\n".to_owned());
+                        }
+                    }
+                }
+                script.push("set logging off".to_owned());
+            }
+        }
+        script.push("quit".to_owned());
+        fs::write(directory.join(".gdbinit"), script.join("\n") + "\n")?;
+        let output = Command::new("timeout")
+            .args(["10", "gdb", "-q", "-iex"])
+            .arg(format!("set auto-load safe-path {}", directory.display()))
+            .current_dir(directory)
+            .output()?;
+        if !output.status.success() {
+            return Err(Error::Build(format!(
+                "GDB pass failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            )));
+        }
+        Ok(())
     }
 
     fn backtrace_hash(backtrace: &Backtrace) -> u64 {
@@ -510,6 +667,15 @@ fn absolute(path: &Path) -> Result<PathBuf> {
     } else {
         Ok(std::env::current_dir()?.join(path))
     }
+}
+
+fn executable_in_path(name: &str) -> bool {
+    std::env::var_os("PATH").is_some_and(|path| {
+        std::env::split_paths(&path).any(|directory| {
+            let candidate = directory.join(name);
+            candidate.is_file()
+        })
+    })
 }
 
 fn required_tool<'a>(path: &'a Option<PathBuf>, name: &str) -> Result<&'a Path> {
