@@ -18,7 +18,7 @@ if (Fuzz_Size < ) return 0;
 
 ### Ссылки на несуществующие переменные
 
-Там же присутствуют обращения к `str_input_fdp` и `str_text`, хотя фактически создана переменная `str_text_fdp`. Фрагмент из этого эталона выглядит так.
+Фрагмент получен из `.futag-fuzz-drivers/obj_cxx/obj_cxx.1/obj_cxx.1.cpp`. В нём присутствуют обращения к `str_input_fdp` и `str_text`, хотя фактически создана переменная `str_text_fdp`.
 
 ```cpp
 size_t sz_size = (size_t) str_input_fdp.length();
