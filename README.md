@@ -172,6 +172,14 @@ futag generate --library-root /path/to/library --backend memcpy --target-type af
 futag natch --library-root /path/to/library --natch-json /path/to/natch.json
 ```
 
+Сгенерировать цель из Natch callstack JSON и при необходимости сразу скомпилировать её.
+
+```bash
+futag callstack --library-root /path/to/library --callstack /path/to/callstack.json --futag-llvm /path/to/futag-llvm --compile
+```
+
+Флаг `--build` перед генерацией запускает сборку и анализ библиотеки. Без него используется существующий analysis JSON.
+
 Сгенерировать цели из контекстов потребителя.
 
 ```bash

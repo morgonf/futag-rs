@@ -160,22 +160,7 @@ impl NatchGenerator {
     }
 
     pub fn gen_targets_from_callstack(&mut self, qname: &str) -> Result<bool> {
-        let Some(index) = self
-            .generator
-            .analysis
-            .functions
-            .iter()
-            .position(|function| function.qname == qname)
-        else {
-            return Err(Error::Generation(format!(
-                "Function \"{qname}\" not found in library!"
-            )));
-        };
-        self.generator.state.reset();
-        let anonymous = self.generator.analysis.functions[index]
-            .qname
-            .contains("(anonymous");
-        self.generator.gen_target_function(index, 0, anonymous)
+        self.generator.gen_targets_from_callstack(qname)
     }
 }
 

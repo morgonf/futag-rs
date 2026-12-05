@@ -2,8 +2,8 @@ use clap::{Parser, Subcommand};
 use futag::builder::{Builder, BuilderConfig, ConsumerBuilder, ConsumerBuilderConfig};
 use futag::fuzzer::{Fuzzer, FuzzerConfig};
 use futag::generator::{
-    CompileOptions, ContextGenerationOptions, GenerationOptions, Generator, GeneratorConfig,
-    NatchGenerator,
+    CallstackTarget, CompileOptions, ContextGenerationOptions, GenerationOptions, Generator,
+    GeneratorConfig, NatchGenerator,
 };
 use futag::toolchain::ToolchainConfig;
 use std::path::PathBuf;
@@ -175,6 +175,41 @@ enum Command {
         install_path: String,
         #[arg(long, default_value = "libfuzzer", value_parser = ["libfuzzer", "aflplusplus"])]
         target_type: String,
+        #[arg(long)]
+        anonymous: bool,
+        #[arg(long, default_value_t = 10)]
+        max_wrappers: usize,
+        #[arg(long)]
+        no_clean: bool,
+    },
+    #[command(about = "Generate and optionally compile a target from Natch callstack JSON")]
+    Callstack {
+        #[arg(long, value_name = "PATH")]
+        library_root: PathBuf,
+        #[arg(long, value_name = "PATH")]
+        callstack: PathBuf,
+        #[arg(long, value_name = "PATH")]
+        analysis: Option<PathBuf>,
+        #[arg(long, default_value = "futag-fuzz-drivers")]
+        output: String,
+        #[arg(long, default_value = ".futag-build")]
+        build_path: String,
+        #[arg(long, default_value = ".futag-install")]
+        install_path: String,
+        #[arg(long, default_value = "libfuzzer", value_parser = ["libfuzzer", "aflplusplus"])]
+        target_type: String,
+        #[arg(long, value_name = "PATH", conflicts_with = "clang")]
+        futag_llvm: Option<PathBuf>,
+        #[arg(long, value_name = "PATH")]
+        clang: Option<PathBuf>,
+        #[arg(long)]
+        build: bool,
+        #[arg(long)]
+        compile: bool,
+        #[arg(long, default_value_t = 4)]
+        workers: usize,
+        #[arg(long)]
+        keep_failed: bool,
         #[arg(long)]
         anonymous: bool,
         #[arg(long, default_value_t = 10)]
@@ -461,6 +496,72 @@ fn run(cli: Cli) -> futag::Result<()> {
             let mut generator = NatchGenerator::new(config, natch_json)?;
             let report = generator.gen_targets(anonymous, max_wrappers)?;
             println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::Callstack {
+            library_root,
+            callstack,
+            analysis,
+            output,
+            build_path,
+            install_path,
+            target_type,
+            futag_llvm,
+            clang,
+            build,
+            compile,
+            workers,
+            keep_failed,
+            anonymous,
+            max_wrappers,
+            no_clean,
+        } => {
+            let target = CallstackTarget::load(callstack)?;
+            let toolchain = resolve_toolchain(futag_llvm, clang)?;
+            if build {
+                let mut config = BuilderConfig::new(&library_root, toolchain.clone());
+                config.build_path = build_path.clone();
+                config.install_path = install_path.clone();
+                let mut builder = Builder::new(config)?;
+                if !builder.auto_build()? {
+                    return Err(futag::Error::Build("Library build failed".to_owned()));
+                }
+                builder.analyze()?;
+            }
+            let mut config = GeneratorConfig::new(library_root);
+            config.json_file = analysis;
+            config.output_path = output;
+            config.build_path = build_path;
+            config.install_path = install_path;
+            config.target_type = target_type.parse()?;
+            config.toolchain = toolchain;
+            config.clean_output = !no_clean;
+            let mut generator = Generator::new(config)?;
+            generator.configure_callstack(anonymous, max_wrappers);
+            let generated = generator.gen_targets_from_callstack(&target.qname)?
+                || generator.has_generated_targets();
+            if !generated {
+                return Err(futag::Error::Generation(format!(
+                    "Could not generate target for {}",
+                    target.qname
+                )));
+            }
+            let compiled = if compile {
+                Some(generator.compile_targets(CompileOptions {
+                    workers,
+                    keep_failed,
+                    ..CompileOptions::default()
+                })?)
+            } else {
+                None
+            };
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "target": target,
+                    "generated": generated,
+                    "compile": compiled,
+                }))?
+            );
         }
         Command::Context {
             library_root,

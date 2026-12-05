@@ -60,4 +60,6 @@ Rust проверяется командами `cargo build --all-targets --all-
 
 Спринт 7c завершён. NatchGenerator создаёт big-endian seed corpus и обёртки с `Fuzz_Size_remain`, поддерживает callstack и Natch corpus path. Исходник и corpus для тестовой функции совпали с исходным FUTAG побайтово. Подтверждённая исходная ошибка builtin описана в `verification/KNOWN_ISSUES.md`.
 
+Спринт 8 завершён. Сценарий `futag-parse.py` перенесён в `futag callstack`. Поддержаны чтение Natch callstack JSON, генерация по `function_qualified_name`, необязательные сборка, анализ и компиляция. Реальная обёртка json-c собрана успешно.
+
 Дифференциальная приёмка основных модулей завершена. Python в futag-rs отсутствует. Удаление Python-пакета из исходного репозитория требует отдельного подтверждения как необратимое действие.

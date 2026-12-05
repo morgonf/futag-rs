@@ -11,9 +11,11 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 mod backend;
+mod callstack;
 mod compiler;
 mod context;
 mod natch;
+pub use callstack::{CallstackFrame, CallstackLocation, CallstackTarget};
 pub use compiler::{CompileOptions, CompileReport};
 pub use context::{
     consumer_selected, ConsumerContext, ContextArgument, ContextCall, ContextGenerationOptions,
