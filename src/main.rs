@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand};
+use futag::builder::{Builder, BuilderConfig, ConsumerBuilder, ConsumerBuilderConfig};
 use futag::generator::{
     CompileOptions, ContextGenerationOptions, GenerationOptions, Generator, GeneratorConfig,
 };
@@ -15,6 +16,80 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    #[command(about = "Build and analyze a library automatically")]
+    Build {
+        #[arg(long, value_name = "PATH")]
+        library_root: PathBuf,
+        #[arg(long, value_name = "PATH", conflicts_with = "clang")]
+        futag_llvm: Option<PathBuf>,
+        #[arg(long, value_name = "PATH")]
+        clang: Option<PathBuf>,
+        #[arg(long, default_value = "")]
+        flags: String,
+        #[arg(long)]
+        clean: bool,
+        #[arg(long)]
+        no_intercept: bool,
+        #[arg(long, default_value = ".futag-build")]
+        build_path: String,
+        #[arg(long, default_value = ".futag-install")]
+        install_path: String,
+        #[arg(long, default_value = ".futag-analysis")]
+        analysis_path: String,
+        #[arg(long, default_value_t = 4)]
+        processes: usize,
+        #[arg(long, default_value = "")]
+        build_ex_params: String,
+    },
+    #[command(about = "Merge Futag analyzer JSON files")]
+    Analyze {
+        #[arg(long, value_name = "PATH")]
+        library_root: PathBuf,
+        #[arg(long, default_value = ".futag-build")]
+        build_path: String,
+        #[arg(long, default_value = ".futag-install")]
+        install_path: String,
+        #[arg(long, default_value = ".futag-analysis")]
+        analysis_path: String,
+    },
+    #[command(about = "Build a consumer and collect library call contexts")]
+    ConsumerBuild {
+        #[arg(long, value_name = "PATH")]
+        library_root: PathBuf,
+        #[arg(long, value_name = "PATH")]
+        consumer_root: PathBuf,
+        #[arg(long, value_name = "PATH", conflicts_with = "clang")]
+        futag_llvm: Option<PathBuf>,
+        #[arg(long, value_name = "PATH")]
+        clang: Option<PathBuf>,
+        #[arg(long, default_value = "")]
+        flags: String,
+        #[arg(long)]
+        clean: bool,
+        #[arg(long, default_value = ".futag-build")]
+        build_path: String,
+        #[arg(long, default_value = ".futag-consumer")]
+        consumer_report_path: String,
+        #[arg(long, default_value = ".futag-analysis/futag-4consumer.json")]
+        db_filepath: String,
+        #[arg(long, default_value_t = 4)]
+        processes: usize,
+        #[arg(long, default_value = "")]
+        build_ex_params: String,
+    },
+    #[command(about = "Merge consumer analyzer JSON files")]
+    ConsumerAnalyze {
+        #[arg(long, value_name = "PATH")]
+        library_root: PathBuf,
+        #[arg(long, value_name = "PATH")]
+        consumer_root: PathBuf,
+        #[arg(long, default_value = ".futag-build")]
+        build_path: String,
+        #[arg(long, default_value = ".futag-consumer")]
+        consumer_report_path: String,
+        #[arg(long, default_value = ".futag-analysis/futag-4consumer.json")]
+        db_filepath: String,
+    },
     #[command(about = "Resolve compiler and analysis tool paths")]
     Toolchain {
         #[arg(long, value_name = "PATH")]
@@ -131,6 +206,113 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> futag::Result<()> {
     match cli.command {
+        Command::Build {
+            library_root,
+            futag_llvm,
+            clang,
+            flags,
+            clean,
+            no_intercept,
+            build_path,
+            install_path,
+            analysis_path,
+            processes,
+            build_ex_params,
+        } => {
+            let toolchain = resolve_toolchain(futag_llvm, clang)?;
+            let mut config = BuilderConfig::new(library_root, toolchain);
+            config.flags = flags;
+            config.clean = clean;
+            config.intercept = !no_intercept;
+            config.build_path = build_path;
+            config.install_path = install_path;
+            config.analysis_path = analysis_path;
+            config.processes = processes;
+            config.build_ex_params = build_ex_params;
+            let mut builder = Builder::new(config)?;
+            let ok = builder.auto_build()?;
+            let analysis = if ok { Some(builder.analyze()?) } else { None };
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "ok": ok,
+                    "steps": builder.build_status,
+                    "analysis": analysis,
+                }))?
+            );
+            if !ok {
+                return Err(futag::Error::Build("Library build failed".to_owned()));
+            }
+        }
+        Command::Analyze {
+            library_root,
+            build_path,
+            install_path,
+            analysis_path,
+        } => {
+            let mut config =
+                BuilderConfig::new(library_root, ToolchainConfig::for_generation_only());
+            config.build_path = build_path;
+            config.install_path = install_path;
+            config.analysis_path = analysis_path;
+            let builder = Builder::new(config)?;
+            println!("{}", serde_json::to_string_pretty(&builder.analyze()?)?);
+        }
+        Command::ConsumerBuild {
+            library_root,
+            consumer_root,
+            futag_llvm,
+            clang,
+            flags,
+            clean,
+            build_path,
+            consumer_report_path,
+            db_filepath,
+            processes,
+            build_ex_params,
+        } => {
+            let toolchain = resolve_toolchain(futag_llvm, clang)?;
+            let mut config = ConsumerBuilderConfig::new(library_root, consumer_root, toolchain);
+            config.flags = flags;
+            config.clean = clean;
+            config.build_path = build_path;
+            config.consumer_report_path = consumer_report_path;
+            config.db_filepath = db_filepath;
+            config.processes = processes;
+            config.build_ex_params = build_ex_params;
+            let mut builder = ConsumerBuilder::new(config)?;
+            let ok = builder.auto_build()?;
+            let contexts = if ok { Some(builder.analyze()?) } else { None };
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "ok": ok,
+                    "steps": builder.build_status,
+                    "contexts": contexts,
+                }))?
+            );
+            if !ok {
+                return Err(futag::Error::Build("Consumer build failed".to_owned()));
+            }
+        }
+        Command::ConsumerAnalyze {
+            library_root,
+            consumer_root,
+            build_path,
+            consumer_report_path,
+            db_filepath,
+        } => {
+            let mut config = ConsumerBuilderConfig::new(
+                library_root,
+                consumer_root,
+                ToolchainConfig::for_generation_only(),
+            );
+            config.build_path = build_path;
+            config.consumer_report_path = consumer_report_path;
+            config.db_filepath = db_filepath;
+            let builder = ConsumerBuilder::new(config)?;
+            println!("{}", serde_json::to_string_pretty(&builder.analyze()?)?);
+        }
         Command::Toolchain { futag_llvm, clang } => {
             let config = match futag_llvm {
                 Some(path) => ToolchainConfig::from_futag_llvm(path)?,
@@ -251,4 +433,14 @@ fn run(cli: Cli) -> futag::Result<()> {
         }
     }
     Ok(())
+}
+
+fn resolve_toolchain(
+    futag_llvm: Option<PathBuf>,
+    clang: Option<PathBuf>,
+) -> futag::Result<ToolchainConfig> {
+    match futag_llvm {
+        Some(path) => ToolchainConfig::from_futag_llvm(path),
+        None => Ok(ToolchainConfig::from_system(clang.as_deref())),
+    }
 }

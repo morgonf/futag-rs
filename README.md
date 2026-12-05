@@ -13,10 +13,12 @@
 - Режимы LibFuzzer и AFL++.
 - Internal contexts с выбором создателей и освобождением объектов.
 - Consumer contexts с порядком вызовов по CFG, фильтрами файлов и освобождением объектов.
+- Сборка и анализ библиотек через CMake, Make, configure и Meson.
+- Сборка потребителей и получение consumer contexts через C++ analyzer.
 - Параллельная компиляция и разделение результатов на `succeeded` и `failed`.
 - Golden-тесты без Python.
 
-Проект ещё не воспроизводит весь Python API FUTAG. `Builder`, `ConsumerBuilder`, `Fuzzer`, Natch, coverage и SVRES находятся в плане переноса `PORTING.md`.
+Проект ещё не воспроизводит весь Python API FUTAG. `Fuzzer`, Natch, coverage и SVRES находятся в плане переноса `PORTING.md`.
 
 Известные дефекты генератора FDP перечислены в `verification/KNOWN_ISSUES.md`. Golden-тесты проверяют совпадение с исходным генератором, а не корректность каждой создаваемой обёртки.
 
@@ -116,6 +118,24 @@ FUTAG_UPDATE_GOLDEN=1 cargo test --test differential
 ```bash
 futag toolchain
 futag toolchain --futag-llvm /path/to/futag-llvm
+```
+
+Собрать и проанализировать библиотеку с автоматическим выбором build system.
+
+```bash
+futag build --library-root /path/to/library --futag-llvm /path/to/futag-llvm
+```
+
+Объединить уже созданные analyzer-файлы без повторной сборки.
+
+```bash
+futag analyze --library-root /path/to/library
+```
+
+Собрать потребителя и получить контексты вызовов.
+
+```bash
+futag consumer-build --library-root /path/to/library --consumer-root /path/to/consumer --futag-llvm /path/to/futag-llvm
 ```
 
 Сгенерировать memcpy-цели.

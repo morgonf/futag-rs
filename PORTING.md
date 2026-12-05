@@ -52,4 +52,6 @@ Rust проверяется командами `cargo build --all-targets --all-
 
 Дифференциальные тесты используют сохранённые эталонные артефакты из `tests/golden`. Python для их выполнения не требуется. Эталоны обновляются явно через `FUTAG_UPDATE_GOLDEN=1 cargo test --test differential` после проверки намеренного изменения поведения. Они доказывают паритет с исходным генератором, а не корректность каждой обёртки. Подтверждённые дефекты FDP перечислены в `verification/KNOWN_ISSUES.md`.
 
-Следующий спринт переносит Builder и ConsumerBuilder, включая запуск Clang-анализатора и сборку analysis JSON.
+Спринт 6 завершён. Builder и ConsumerBuilder перенесены вместе с CMake, Make, configure, Meson, build-status и объединением analyzer JSON. На json-c все шаги сборки завершились успешно. После нормализации порядка JSON analysis и consumer файлы совпали с исходной реализацией. Реальный consumer дал context wrapper, который собран и запущен с libFuzzer.
+
+Следующий спринт переносит Fuzzer, coverage, SVRES и Natch.
