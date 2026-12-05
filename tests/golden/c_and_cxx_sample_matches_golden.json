@@ -1,0 +1,17 @@
+{
+  "sources": {
+    ".futag-fuzz-drivers/MyClass__doWork/MyClass__doWork.1/MyClass__doWork.1.cpp": "//87654321\n#include <stdio.h>\n#include <stddef.h>\n#include <time.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#include \"myclass.h\"\n\nextern \"C\" int LLVMFuzzerTestOneInput(uint8_t * Fuzz_Data, size_t Fuzz_Size){\n    if (Fuzz_Size < sizeof(int)) return 0;\n    uint8_t * futag_pos = Fuzz_Data;\n    //GEN_BUILTIN\n    int b_value;\n    memcpy(&b_value, futag_pos, sizeof(int));\n    futag_pos += sizeof(int);\n    \n    //declare the RECORD first\n    MyClass futag_target;\n    //METHOD CALL\n    futag_target.doWork(b_value );\n    //FREE\n    return 0;\n}",
+    ".futag-fuzz-drivers/test_func/test_func.1/test_func.1.cpp": "//12345678\n#include <stdio.h>\n#include <stddef.h>\n#include <time.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n#include \"test.h\"\n#ifdef __cplusplus\n}\n#endif\n\nextern \"C\" int LLVMFuzzerTestOneInput(uint8_t * Fuzz_Data, size_t Fuzz_Size){\n    if (Fuzz_Size < 1 * sizeof(char)) return 0;\n    // Sizes of strings and files: 2 bytes each from the end of the\n    // data, except the last, which takes the rest.\n    size_t futag_fixed = 0;\n    if (Fuzz_Size < futag_fixed + 0) return 0;\n    size_t futag_rem = Fuzz_Size - futag_fixed - 0;\n    size_t dyn_cstring_size[1];\n    dyn_cstring_size[0] = futag_rem / 1;\n    uint8_t * futag_pos = Fuzz_Data;\n    //GEN_CSTRING1\n    char * rstr_buf = (char *) malloc((dyn_cstring_size[0] + 1)* sizeof(char));\n    memset(rstr_buf, 0, dyn_cstring_size[0] + 1);\n    memcpy(rstr_buf, futag_pos, dyn_cstring_size[0]);\n    futag_pos += dyn_cstring_size[0];\n    const char * str_buf = rstr_buf;\n    \n    //GEN_SIZE\n    int sz_size = (int) dyn_cstring_size[0];\n    \n    //FUNCTION_CALL\n    test_func(str_buf ,sz_size );\n    //FREE\n    if (rstr_buf) {\n        free(rstr_buf);\n        rstr_buf = NULL;\n    }\n    return 0;\n}"
+  },
+  "report": {
+    "C_generated_functions": [
+      "test_func"
+    ],
+    "C_unknown_functions": [],
+    "Cplusplus_anonymous_class_methods": [],
+    "Cplusplus_static_class_methods": [],
+    "Cplusplus_usual_class_methods": [
+      "MyClass::doWork"
+    ]
+  }
+}

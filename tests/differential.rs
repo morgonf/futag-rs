@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
@@ -34,36 +35,10 @@ fn prepare(root: &Path, analysis: &Value) {
     fs::write(root.join(".futag-build/compile_commands.json"), "[]").unwrap();
 }
 
-fn run_python(root: &Path, internal_contexts: bool, target_type: &str, backend: &str) {
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let package = manifest.parent().unwrap().join("futag-package");
-    let script = r#"
-import sys
-from futag.generator import Generator
-from futag.fdp_generator import FuzzDataProviderGenerator
-from futag.blob_stamper_generator import BlobStamperGenerator
-classes = {"memcpy": Generator, "fdp": FuzzDataProviderGenerator, "blob": BlobStamperGenerator}
-classes[sys.argv[4]](sys.argv[1], log_to_console=False, target_type=int(sys.argv[3])).gen_targets(internal_contexts=bool(int(sys.argv[2])))
-"#;
-    let status = Command::new("python3")
-        .arg("-c")
-        .arg(script)
-        .arg(root)
-        .arg(if internal_contexts { "1" } else { "0" })
-        .arg(if target_type == "aflplusplus" {
-            "1"
-        } else {
-            "0"
-        })
-        .arg(backend)
-        .env("PYTHONPATH", package.join("src"))
-        .status()
-        .unwrap();
-    assert!(
-        status.success(),
-        "Python generator failed for {}",
-        root.display()
-    );
+#[derive(Debug, Deserialize, Serialize)]
+struct Golden {
+    sources: BTreeMap<PathBuf, String>,
+    report: Value,
 }
 
 fn run_rust(root: &Path, internal_contexts: bool, target_type: &str, backend: &str) {
@@ -128,10 +103,8 @@ fn assert_parity_case(
     target_type: &str,
     backend: &str,
 ) {
-    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .join("futag-package/tests/fixtures/consumer_contexts/analysis.json");
+    let fixture =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/consumer_analysis.json");
     let mut analysis: Value = serde_json::from_slice(&fs::read(fixture).unwrap()).unwrap();
     edit(&mut analysis);
     assert_analysis_parity_case(&analysis, internal_contexts, target_type, backend);
@@ -148,80 +121,103 @@ fn assert_analysis_parity_case(
     backend: &str,
 ) {
     let temp = tempfile::tempdir().unwrap();
-    let python = temp.path().join("python");
     let rust = temp.path().join("rust");
-    prepare(&python, analysis);
     prepare(&rust, analysis);
-    run_python(&python, internal_contexts, target_type, backend);
     run_rust(&rust, internal_contexts, target_type, backend);
 
-    let python_sources = sources(&python);
-    let rust_sources = sources(&rust);
-    let paths: std::collections::BTreeSet<_> = python_sources
+    let case = std::thread::current()
+        .name()
+        .unwrap()
+        .rsplit("::")
+        .next()
+        .unwrap()
+        .to_owned();
+    let golden_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(format!("{case}.json"));
+    let actual_sources = sources(&rust);
+    if std::env::var_os("FUTAG_UPDATE_GOLDEN").is_some() {
+        let golden = Golden {
+            sources: actual_sources
+                .iter()
+                .map(|(path, source)| (path.clone(), String::from_utf8_lossy(source).into_owned()))
+                .collect(),
+            report: report(&rust),
+        };
+        fs::write(&golden_path, serde_json::to_vec_pretty(&golden).unwrap()).unwrap();
+    }
+    let Golden {
+        sources,
+        report: expected_report,
+    }: Golden = serde_json::from_slice(&fs::read(&golden_path).unwrap()).unwrap();
+    let expected_sources: BTreeMap<PathBuf, Vec<u8>> = sources
+        .into_iter()
+        .map(|(path, source)| (path, source.into_bytes()))
+        .collect();
+    let paths: std::collections::BTreeSet<_> = expected_sources
         .keys()
-        .chain(rust_sources.keys())
+        .chain(actual_sources.keys())
         .cloned()
         .collect();
     let differences: Vec<_> = paths
         .into_iter()
-        .filter(|path| python_sources.get(path) != rust_sources.get(path))
+        .filter(|path| expected_sources.get(path) != actual_sources.get(path))
         .collect();
-    let detail =
-        differences.first().map(
-            |path| match (python_sources.get(path), rust_sources.get(path)) {
-                (Some(python), Some(rust)) => {
-                    let python = String::from_utf8_lossy(python);
-                    let rust = String::from_utf8_lossy(rust);
-                    python
-                        .lines()
-                        .zip(rust.lines())
-                        .enumerate()
-                        .find(|(_, (python, rust))| python != rust)
-                        .map(|(index, (python, rust))| {
-                            format!(
-                                "{}:{} Python={python:?} Rust={rust:?}",
-                                path.display(),
-                                index + 1
-                            )
-                        })
-                        .unwrap_or_else(|| format!("{} differs in length", path.display()))
-                }
-                _ => format!("{} exists in only one implementation", path.display()),
-            },
-        );
+    let detail = differences.first().map(|path| {
+        match (expected_sources.get(path), actual_sources.get(path)) {
+            (Some(expected), Some(actual)) => {
+                let expected = String::from_utf8_lossy(expected);
+                let actual = String::from_utf8_lossy(actual);
+                expected
+                    .lines()
+                    .zip(actual.lines())
+                    .enumerate()
+                    .find(|(_, (expected, actual))| expected != actual)
+                    .map(|(index, (expected, actual))| {
+                        format!(
+                            "{}:{} expected={expected:?} actual={actual:?}",
+                            path.display(),
+                            index + 1
+                        )
+                    })
+                    .unwrap_or_else(|| format!("{} differs in length", path.display()))
+            }
+            _ => format!("{} exists in only one output", path.display()),
+        }
+    });
     assert!(
         differences.is_empty(),
-        "source differences (Python {}, Rust {}): {:?}\n{}",
-        python_sources.len(),
-        rust_sources.len(),
+        "source differences (golden {}, Rust {}): {:?}\n{}",
+        expected_sources.len(),
+        actual_sources.len(),
         differences,
         detail.unwrap_or_default()
     );
-    assert_eq!(report(&python), report(&rust));
+    assert_eq!(expected_report, report(&rust));
 }
 
 #[test]
-fn default_mode_matches_python() {
+fn default_mode_matches_golden() {
     assert_parity(|_| {}, false);
 }
 
 #[test]
-fn aflplusplus_matches_python() {
+fn aflplusplus_matches_golden() {
     assert_parity_target(|_| {}, false, "aflplusplus");
 }
 
 #[test]
-fn internal_contexts_match_python() {
+fn internal_contexts_match_golden() {
     assert_parity(|_| {}, true);
 }
 
 #[test]
-fn ambiguous_creator_matches_python() {
+fn ambiguous_creator_matches_golden() {
     assert_parity(add_second_creator, true);
 }
 
 #[test]
-fn call_site_creator_matches_python() {
+fn call_site_creator_matches_golden() {
     fn edit(analysis: &mut Value) {
         add_second_creator(analysis);
         let site = serde_json::json!({
@@ -243,7 +239,7 @@ fn call_site_creator_matches_python() {
 }
 
 #[test]
-fn parser_result_matches_python() {
+fn parser_result_matches_golden() {
     fn edit(analysis: &mut Value) {
         let mut parser = function(analysis, "obj_configure").clone();
         parser["name"] = "obj_parse".into();
@@ -259,7 +255,7 @@ fn parser_result_matches_python() {
 }
 
 #[test]
-fn format_parameter_matches_python() {
+fn format_parameter_matches_golden() {
     fn edit(analysis: &mut Value) {
         let mut logger = function(analysis, "obj_configure").clone();
         logger["name"] = "obj_log".into();
@@ -272,7 +268,7 @@ fn format_parameter_matches_python() {
 }
 
 #[test]
-fn bounded_index_matches_python() {
+fn bounded_index_matches_golden() {
     fn edit(analysis: &mut Value) {
         let mut target = function(analysis, "obj_configure").clone();
         target["name"] = "obj_at".into();
@@ -289,7 +285,7 @@ fn bounded_index_matches_python() {
 }
 
 #[test]
-fn c_and_cxx_sample_matches_python() {
+fn c_and_cxx_sample_matches_golden() {
     let builtin = serde_json::json!({
         "gen_type": 0,
         "type_name": "int",
@@ -400,22 +396,22 @@ fn c_and_cxx_sample_matches_python() {
 }
 
 #[test]
-fn fdp_default_matches_python() {
+fn fdp_default_matches_golden() {
     assert_parity_case(|_| {}, false, "libfuzzer", "fdp");
 }
 
 #[test]
-fn blob_default_matches_python() {
+fn blob_default_matches_golden() {
     assert_parity_case(|_| {}, false, "libfuzzer", "blob");
 }
 
 #[test]
-fn fdp_internal_contexts_match_python() {
+fn fdp_internal_contexts_match_golden() {
     assert_parity_case(|_| {}, true, "libfuzzer", "fdp");
 }
 
 #[test]
-fn fdp_writable_string_matches_python() {
+fn fdp_writable_string_matches_golden() {
     fn edit(analysis: &mut Value) {
         let mut target = function(analysis, "obj_target").clone();
         target["name"] = "obj_writable".into();
@@ -432,7 +428,7 @@ fn fdp_writable_string_matches_python() {
 }
 
 #[test]
-fn fdp_input_file_matches_python() {
+fn fdp_input_file_matches_golden() {
     fn edit(analysis: &mut Value) {
         let mut target = function(analysis, "obj_target").clone();
         target["name"] = "obj_file".into();
@@ -446,7 +442,7 @@ fn fdp_input_file_matches_python() {
 }
 
 #[test]
-fn fdp_file_descriptor_matches_python() {
+fn fdp_file_descriptor_matches_golden() {
     fn edit(analysis: &mut Value) {
         let mut target = function(analysis, "obj_modify").clone();
         target["name"] = "obj_fd".into();
@@ -459,7 +455,7 @@ fn fdp_file_descriptor_matches_python() {
 }
 
 #[test]
-fn fdp_enum_matches_python() {
+fn fdp_enum_matches_golden() {
     fn edit(analysis: &mut Value) {
         let mut target = function(analysis, "obj_modify").clone();
         target["name"] = "obj_enum".into();
@@ -484,7 +480,7 @@ fn fdp_enum_matches_python() {
 }
 
 #[test]
-fn fdp_wide_and_cxx_strings_match_python() {
+fn fdp_wide_and_cxx_strings_match_golden() {
     fn edit(analysis: &mut Value) {
         for (name, gen_type, type_name, base_type) in [
             ("obj_wide", 2, "wchar_t *", "wchar_t *"),

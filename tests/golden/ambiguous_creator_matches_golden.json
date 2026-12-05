@@ -1,0 +1,24 @@
+{
+  "sources": {},
+  "report": {
+    "C_generated_functions": [
+      "obj_target",
+      "cfg_from",
+      "obj_count",
+      "obj_tune",
+      "obj_modify",
+      "obj_configure",
+      "obj_attach",
+      "obj_create_from",
+      "obj_destroy"
+    ],
+    "C_unknown_functions": [],
+    "Cplusplus_anonymous_class_methods": [],
+    "Cplusplus_static_class_methods": [],
+    "Cplusplus_usual_class_methods": [],
+    "object_stats": {
+      "ambiguous": 9,
+      "no_creator": 1
+    }
+  }
+}

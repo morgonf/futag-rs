@@ -1,0 +1,27 @@
+{
+  "sources": {
+    ".futag-fuzz-drivers/obj_target/obj_target.1/obj_target.1.cpp": "//1118584468\n#include <stdio.h>\n#include <stddef.h>\n#include <time.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n#include \"library.h\"\n#ifdef __cplusplus\n}\n#endif\n\nextern \"C\" int LLVMFuzzerTestOneInput(uint8_t * Fuzz_Data, size_t Fuzz_Size){\n    if (Fuzz_Size < 1 * sizeof(char)) return 0;\n    // Sizes of strings and files: 2 bytes each from the end of the\n    // data, except the last, which takes the rest.\n    size_t futag_fixed = 0;\n    if (Fuzz_Size < futag_fixed + 0) return 0;\n    size_t futag_rem = Fuzz_Size - futag_fixed - 0;\n    size_t dyn_cstring_size[1];\n    dyn_cstring_size[0] = futag_rem / 1;\n    uint8_t * futag_pos = Fuzz_Data;\n    obj_t * o__o = obj_new2();\n    if (o__o == NULL) {\n        return 0;\n    }\n    \n    //GEN_CSTRING1\n    char * rstr_data = (char *) malloc((dyn_cstring_size[0] + 1)* sizeof(char));\n    memset(rstr_data, 0, dyn_cstring_size[0] + 1);\n    memcpy(rstr_data, futag_pos, dyn_cstring_size[0]);\n    futag_pos += dyn_cstring_size[0];\n    const char * str_data = rstr_data;\n    \n    //GEN_SIZE\n    size_t sz_size = (size_t) dyn_cstring_size[0];\n    \n    //FUNCTION_CALL\n    obj_target(o__o ,str_data ,sz_size );\n    //FREE\n    obj_destroy(o__o);\n    if (rstr_data) {\n        free(rstr_data);\n        rstr_data = NULL;\n    }\n    return 0;\n}"
+  },
+  "report": {
+    "C_generated_functions": [
+      "obj_target",
+      "cfg_from",
+      "obj_count",
+      "obj_tune",
+      "obj_modify",
+      "obj_configure",
+      "obj_attach",
+      "obj_create_from",
+      "obj_destroy"
+    ],
+    "C_unknown_functions": [],
+    "Cplusplus_anonymous_class_methods": [],
+    "Cplusplus_static_class_methods": [],
+    "Cplusplus_usual_class_methods": [],
+    "object_stats": {
+      "ambiguous": 8,
+      "by_call_sites": 1,
+      "no_creator": 1
+    }
+  }
+}
