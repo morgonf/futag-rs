@@ -1,0 +1,8 @@
+FUTAG-rs is a Rust implementation of FUTAG.
+
+Original project: https://github.com/ispras/Futag
+Original project developer: ISP RAS (https://www.ispras.ru)
+
+This repository contains a derivative implementation in Rust. It is not the official FUTAG upstream.
+
+The original FUTAG license is preserved: GNU General Public License v3.0.

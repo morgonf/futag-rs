@@ -1,8 +1,8 @@
 # futag-rs
 
-Rust-реализация генератора фаззинг-обёрток для C и C++ библиотек. Проект использует analysis JSON FUTAG и формирует цели LibFuzzer или AFL++ без Python.
+Проект [FUTAG](https://github.com/ispras/Futag), перенесённый на язык Rust. Оригинальный FUTAG разработан в ИСП РАН. Проект использует analysis JSON FUTAG и формирует цели LibFuzzer или AFL++ для C и C++ библиотек без Python.
 
-Репозиторий выделен из [FUTAG](https://github.com/morgonf/Futag) в самостоятельный Rust-проект. Лицензия исходного кода сохранена, GNU GPL v3.
+Это производной перенос, а не официальный upstream. История переноса выделена из рабочего форка [morgonf/Futag](https://github.com/morgonf/Futag) в самостоятельный Rust-проект. Лицензия исходного проекта сохранена, GNU GPL v3.
 
 ## Текущие возможности
 
@@ -108,4 +108,4 @@ FUTAG_LLVM=/path/to/futag-llvm cargo test --test end_to_end -- --ignored
 
 ## Лицензия
 
-GNU General Public License v3.0. Текст лицензии находится в `LICENSE`.
+GNU General Public License v3.0. Текст лицензии находится в `LICENSE`. Атрибуция исходного проекта и ИСП РАН находится в `NOTICE`.
