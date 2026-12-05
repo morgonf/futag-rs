@@ -19,7 +19,8 @@
 
 ## Требования
 
-- Rust 1.85 или новее.
+- Для запуска готового бинарника Rust и Cargo не требуются.
+- Для сборки нужен Rust 1.85 или новее.
 - Для генерации достаточно analysis JSON.
 - Для компиляции нужен Clang с libFuzzer или AFL++.
 - Для end-to-end тестов нужен внешний `futag-llvm` и Docker-образ `futag-build:ubuntu22` из исходного проекта.
@@ -28,24 +29,47 @@ C++ анализатор в этот репозиторий не входит. �
 
 ## Установка и запуск
 
-Готовый `futag` является самостоятельным исполняемым файлом. Cargo и Python для его запуска не нужны.
+Готовый `futag` запускается как самостоятельный исполняемый файл. Cargo и Python для его запуска не нужны.
 
 ### Готовый бинарник
 
-Скачайте архив для Linux x86_64 со страницы [GitHub Releases](https://github.com/morgonf/futag-rs/releases/latest) и распакуйте его.
+Скачайте архив и checksum с [GitHub Releases](https://github.com/morgonf/futag-rs/releases/latest). В примере используется `v3.0.2`, при выходе новой версии измените `VERSION`.
 
 ```bash
-tar -xzf futag-v3.0.2-x86_64-unknown-linux-gnu.tar.gz
+VERSION=v3.0.2
+TARGET=x86_64-unknown-linux-gnu
+curl -fLO "https://github.com/morgonf/futag-rs/releases/download/${VERSION}/futag-${VERSION}-${TARGET}.tar.gz"
+curl -fLO "https://github.com/morgonf/futag-rs/releases/download/${VERSION}/futag-${VERSION}-${TARGET}.tar.gz.sha256"
+sha256sum -c "futag-${VERSION}-${TARGET}.tar.gz.sha256"
+tar -xzf "futag-${VERSION}-${TARGET}.tar.gz"
+```
+
+Для запуска без установки выполните бинарник из архива.
+
+```bash
+./futag-v3.0.2-x86_64-unknown-linux-gnu/futag --version
 ./futag-v3.0.2-x86_64-unknown-linux-gnu/futag --help
 ```
 
-Архив содержит бинарник, README, LICENSE и NOTICE. SHA-256 архива опубликован рядом с ним.
+Для установки в домашний каталог скопируйте его в `~/.local/bin`.
+
+```bash
+mkdir -p "$HOME/.local/bin"
+cp "futag-${VERSION}-${TARGET}/futag" "$HOME/.local/bin/futag"
+export PATH="$HOME/.local/bin:$PATH"
+futag --version
+futag toolchain
+```
+
+`export PATH` действует в текущем shell. Для постоянной настройки добавьте `~/.local/bin` в `PATH` через файл профиля shell. Архив также содержит README, LICENSE и NOTICE.
 
 ### Сборка из исходников
 
 Cargo требуется только на этапе сборки.
 
 ```bash
+git clone https://github.com/morgonf/futag-rs.git
+cd futag-rs
 cargo build --release --locked
 ./target/release/futag --version
 ./target/release/futag --help
@@ -82,35 +106,37 @@ FUTAG_UPDATE_GOLDEN=1 cargo test --test differential
 
 ## Использование
 
+Команды ниже предполагают, что `futag` находится в `PATH`. При работе из исходников вместо `futag` можно использовать `cargo run --`.
+
 Показать обнаруженные инструменты.
 
 ```bash
-cargo run -- toolchain
-cargo run -- toolchain --futag-llvm /path/to/futag-llvm
+futag toolchain
+futag toolchain --futag-llvm /path/to/futag-llvm
 ```
 
 Сгенерировать memcpy-цели.
 
 ```bash
-cargo run -- generate --library-root /path/to/library --backend memcpy
+futag generate --library-root /path/to/library --backend memcpy
 ```
 
 Сгенерировать FDP-цели с internal contexts.
 
 ```bash
-cargo run -- generate --library-root /path/to/library --backend fdp --internal-contexts
+futag generate --library-root /path/to/library --backend fdp --internal-contexts
 ```
 
 Сгенерировать AFL++-цели.
 
 ```bash
-cargo run -- generate --library-root /path/to/library --backend memcpy --target-type aflplusplus
+futag generate --library-root /path/to/library --backend memcpy --target-type aflplusplus
 ```
 
 Скомпилировать ранее созданные цели.
 
 ```bash
-cargo run -- compile --library-root /path/to/library --futag-llvm /path/to/futag-llvm --workers 4 --keep-failed
+futag compile --library-root /path/to/library --futag-llvm /path/to/futag-llvm --workers 4 --keep-failed
 ```
 
 По умолчанию ожидается такая структура библиотеки.
@@ -124,7 +150,7 @@ library/
 └── .futag-install/
 ```
 
-Пути можно переопределить параметрами CLI. Полный список доступен через `cargo run -- generate --help` и `cargo run -- compile --help`.
+Пути можно переопределить параметрами CLI. Полный список доступен через `futag generate --help` и `futag compile --help`.
 
 ## End-to-end тестирование
 
