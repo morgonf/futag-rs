@@ -17,6 +17,8 @@
 
 Проект ещё не воспроизводит весь Python API FUTAG. `ContextGenerator`, `Builder`, `ConsumerBuilder`, `Fuzzer`, Natch, coverage и SVRES находятся в плане переноса `PORTING.md`.
 
+Известные дефекты генератора FDP перечислены в `verification/KNOWN_ISSUES.md`. Golden-тесты проверяют совпадение с исходным генератором, а не корректность каждой создаваемой обёртки.
+
 ## Требования
 
 - Для запуска готового бинарника Rust и Cargo не требуются.
