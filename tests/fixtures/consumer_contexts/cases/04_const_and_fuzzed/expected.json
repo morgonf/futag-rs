@@ -1,0 +1,11 @@
+{
+  "source": "futag-llvm 18.1.8, FutagConsumerAnalyzer with the literal fix",
+  "order": [
+    [
+      "obj_create()",
+      "obj_configure(o, MODE_SAFE, input)",
+      "obj_target(o, data, size)"
+    ]
+  ],
+  "note": "MODE_SAFE arrives as ARG_INIT_VARREF (a DeclRefExpr to an enum constant), input, data and size as VARREF to consumer parameters. The generator keeps MODE_SAFE and fuzzes the rest."
+}

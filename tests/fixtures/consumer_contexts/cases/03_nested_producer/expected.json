@@ -1,0 +1,12 @@
+{
+  "source": "futag-llvm 18.1.8, FutagConsumerAnalyzer with the literal fix",
+  "order": [
+    [
+      "obj_create()",
+      "cfg_make()",
+      "obj_attach(o, cfg_make())",
+      "obj_target(o, data, size)"
+    ]
+  ],
+  "note": "cfg_make() becomes a synthetic FutagRefVar with a greater column than obj_attach."
+}

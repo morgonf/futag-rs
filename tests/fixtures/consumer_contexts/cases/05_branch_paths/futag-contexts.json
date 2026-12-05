@@ -1,0 +1,128 @@
+[
+  {
+    "cfg_blocks": [
+      4,
+      2,
+      1
+    ],
+    "init_calls": {
+      "o": {
+        "args": [],
+        "cfg_block_ID": 4,
+        "col": 16,
+        "file": "consumer.c",
+        "line": 5,
+        "name": "obj_create",
+        "qname": "obj_create",
+        "str_stmt": "obj_create()"
+      }
+    },
+    "modifying_calls": [
+      {
+        "args": [
+          {
+            "init_type": 0,
+            "value": "o"
+          },
+          {
+            "init_type": 0,
+            "value": "data"
+          },
+          {
+            "init_type": 0,
+            "value": "size"
+          }
+        ],
+        "cfg_block_ID": 1,
+        "col": 5,
+        "file": "consumer.c",
+        "line": 10,
+        "name": "obj_target",
+        "qname": "obj_target",
+        "str_stmt": "obj_target(o, data, size)"
+      },
+      {
+        "args": [
+          {
+            "init_type": 0,
+            "value": "o"
+          },
+          {
+            "init_type": 1,
+            "value": "2"
+          }
+        ],
+        "cfg_block_ID": 2,
+        "col": 9,
+        "file": "consumer.c",
+        "line": 9,
+        "name": "obj_modify",
+        "qname": "obj_modify",
+        "str_stmt": "obj_modify(o, 2)"
+      }
+    ]
+  },
+  {
+    "cfg_blocks": [
+      4,
+      3,
+      1
+    ],
+    "init_calls": {
+      "o": {
+        "args": [],
+        "cfg_block_ID": 4,
+        "col": 16,
+        "file": "consumer.c",
+        "line": 5,
+        "name": "obj_create",
+        "qname": "obj_create",
+        "str_stmt": "obj_create()"
+      }
+    },
+    "modifying_calls": [
+      {
+        "args": [
+          {
+            "init_type": 0,
+            "value": "o"
+          },
+          {
+            "init_type": 0,
+            "value": "data"
+          },
+          {
+            "init_type": 0,
+            "value": "size"
+          }
+        ],
+        "cfg_block_ID": 1,
+        "col": 5,
+        "file": "consumer.c",
+        "line": 10,
+        "name": "obj_target",
+        "qname": "obj_target",
+        "str_stmt": "obj_target(o, data, size)"
+      },
+      {
+        "args": [
+          {
+            "init_type": 0,
+            "value": "o"
+          },
+          {
+            "init_type": 1,
+            "value": "1"
+          }
+        ],
+        "cfg_block_ID": 3,
+        "col": 9,
+        "file": "consumer.c",
+        "line": 7,
+        "name": "obj_modify",
+        "qname": "obj_modify",
+        "str_stmt": "obj_modify(o, 1)"
+      }
+    ]
+  }
+]

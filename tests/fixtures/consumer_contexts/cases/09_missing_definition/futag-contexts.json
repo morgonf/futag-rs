@@ -1,0 +1,59 @@
+[
+  {
+    "cfg_blocks": [
+      1
+    ],
+    "init_calls": {
+      "o": {
+        "name": "obj_create",
+        "qname": "obj_create",
+        "cfg_block_ID": 1,
+        "str_stmt": "obj_create()",
+        "file": "consumer.c",
+        "line": 5,
+        "col": 16,
+        "args": []
+      }
+    },
+    "modifying_calls": [
+      {
+        "name": "obj_reset",
+        "qname": "obj_reset",
+        "cfg_block_ID": 1,
+        "str_stmt": "obj_reset(o)",
+        "file": "consumer.c",
+        "line": 6,
+        "col": 5,
+        "args": [
+          {
+            "init_type": 0,
+            "value": "o"
+          }
+        ]
+      },
+      {
+        "name": "obj_target",
+        "qname": "obj_target",
+        "cfg_block_ID": 1,
+        "str_stmt": "obj_target(o, data, size)",
+        "file": "consumer.c",
+        "line": 7,
+        "col": 5,
+        "args": [
+          {
+            "init_type": 0,
+            "value": "o"
+          },
+          {
+            "init_type": 0,
+            "value": "data"
+          },
+          {
+            "init_type": 0,
+            "value": "size"
+          }
+        ]
+      }
+    ]
+  }
+]

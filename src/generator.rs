@@ -12,7 +12,12 @@ use std::sync::OnceLock;
 
 mod backend;
 mod compiler;
+mod context;
 pub use compiler::{CompileOptions, CompileReport};
+pub use context::{
+    consumer_selected, ConsumerContext, ContextArgument, ContextCall, ContextItem, ARG_INIT_CONST,
+    ARG_INIT_FUNCCALL, ARG_INIT_UNKNOWN, ARG_INIT_VARADDR, ARG_INIT_VARREF,
+};
 
 pub const GEN_BUILTIN: u8 = 0;
 pub const GEN_CSTRING: u8 = 1;

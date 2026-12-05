@@ -1,0 +1,21 @@
+{
+  "source": "handwritten",
+  "order": [
+    [
+      "obj_create()",
+      "obj_reset(o)",
+      "obj_target(o, data, size)"
+    ]
+  ],
+  "note": "Stale or partial analysis DB: obj_reset is not in it. With a consistent DB the analyzer drops non-library calls itself, so this case only arises from a DB mismatch. The context must be skipped and counted.",
+  "stats": {
+    "total": 1,
+    "filtered": 0,
+    "generated": 0,
+    "missing_definition": 1,
+    "empty": 0,
+    "static_callee": 0,
+    "unbound_object": 0,
+    "rejected": 0
+  }
+}

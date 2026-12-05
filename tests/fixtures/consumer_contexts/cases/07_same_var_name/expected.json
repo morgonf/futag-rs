@@ -1,0 +1,12 @@
+{
+  "source": "futag-llvm 18.1.8, FutagConsumerAnalyzer with the literal fix",
+  "order": [
+    [
+      "obj_create()",
+      "obj_modify(h, 1)",
+      "obj_create()",
+      "obj_target(h, data, size)"
+    ]
+  ],
+  "known_loss": "Variables are matched by name: the analyzer keeps the first h, so obj_target is applied to the object from the other scope and the second obj_create() is lost."
+}
